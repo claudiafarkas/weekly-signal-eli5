@@ -5,8 +5,8 @@ appear again next week because each feed covers about 8 days. This step
 removes an article when its article_id is already in the local record. It
 does not download, and it does not call a model.
 
-Remembering happens when a letter is actually sent. This step only reads the
-record during a normal run, so a shortlist that was never mailed stays eligible.
+Remembering happens after a letter page is written. Stories that were only
+scored and then left out stay eligible.
 """
 
 import sqlite3

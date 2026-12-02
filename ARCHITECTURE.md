@@ -6,7 +6,7 @@ This page describes the pipeline as the files work today. A run reads the publis
 
 ## Run
 
-`scripts/print_recent_articles.py` is the command for this stage. It calls five library functions, in order. Those functions live in `src/weekly_signal/ingestion/`. The file names start with the step number. They wait to be called. They do not call each other, and they are not scripts.
+`scripts/print_recent_articles.py` is the command for this stage. It calls seven library functions, in order. The file names start with the step number. They wait to be called. They do not call each other, and they are not scripts.
 
 ```text
 config/sources.yaml
@@ -27,7 +27,13 @@ step_4_rank_candidates         at most 40 stories for the model
 step_5_skip_seen_articles      drop ids already stored in data/seen.sqlite
         │
         ▼
-print counts, then 10 titles
+step_6_select_stories          model scores, Python keeps at most 12
+        │
+        ▼
+step_7_render_letter           HTML page: The Cloud's Gazette
+        │
+        ▼
+print every score, then the page path
 ```
 
 `scripts/print_source_info.py` is a separate command. It calls only `load_source_addresses` and prints each publisher with its feed URL. Use it to check the list without downloading.
@@ -103,7 +109,21 @@ File: `src/weekly_signal/ingestion/step_5_skip_seen_articles.py`
 
 Takes the shortlist and the set of `article_id`s in `data/seen.sqlite`. A story already in that file is dropped. The others stay in the same order. A missing file means nothing has been recorded yet, so every candidate stays.
 
-`remember_seen_articles` writes ids into that file. The print command does not call it. Recording waits until a letter is sent, so a story that was only shortlisted can still be chosen next week.
+`remember_seen_articles` writes ids into that file. The print command calls it after `data/letter.html` is written, and only for the stories in that letter. A story that was scored and then left out can still be chosen next week.
+
+### Step 6: `select_stories`
+
+File: `src/weekly_signal/editorial/step_6_select_stories.py`
+
+Sends the remaining stories to the model. The model returns three scores from 1 to 5: importance, relevance, and learning. A second request then writes the big picture and ELI5 for the stories that stay. The big picture is three paragraphs and the ELI5 is two, using only the feed text. A short answer is sent back once for a rewrite. Python applies the bar. A story stays when importance, relevance, or learning is 3 or higher. The letter holds at most 12. Stories that clear the bar after the 12th are marked `CUT`. A story that misses the bar is marked `DROP`. The big picture and ELI5 print on every story that cleared the bar. If none stay, the trace says nothing is mailed.
+
+The publisher, URL, and date on each chosen story are the ones from the feed. The run stops before the request when the estimated cost is above `MAX_LLM_USD_PER_RUN` ($0.25).
+
+### Step 7: `render_letter`
+
+File: `src/weekly_signal/editorial/step_7_render_letter.py`
+
+Turns the chosen stories into one HTML page. The title is The Cloud's Gazette. The subtitle is The Weekly Signal. Each story shows the feed date, publisher, title, link, big picture, and ELI5. The print command writes that page to `data/letter.html`. An empty selection writes no page.
 
 ## Records
 
@@ -124,3 +144,5 @@ Takes the shortlist and the set of `article_id`s in `data/seen.sqlite`. A story 
 | `tests/test_step_3_kept_articles.py` | Old stories, undated stories, and repeated ids are dropped |
 | `tests/test_step_4_rank_candidates.py` | Higher topic scores come first, the list stops at 40, and a zero-score slice stays |
 | `tests/test_step_5_skip_seen_articles.py` | A recorded id is dropped, a missing file skips nothing, and saving the same id twice keeps one row |
+| `tests/test_step_6_select_stories.py` | The score bar, the 12-story cap, an empty selection, and the cost stop |
+| `tests/test_step_7_render_letter.py` | The Gazette page includes the story text, and an empty selection writes nothing |

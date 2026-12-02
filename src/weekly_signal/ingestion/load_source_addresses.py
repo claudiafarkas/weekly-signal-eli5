@@ -20,6 +20,15 @@ def load_source_addresses(path: Path) -> list[Source]:
     missing a required field, or two entries share an id.
 
     this function only knows the addresses of the sources. It does not know the stories in them.
+    address example: https://www.wired.com/feed/rss
+    publisher example: Wired
+    kind example: rss
+    enabled example: true
+    id example: wired
+    url example: https://www.wired.com/feed/rss
+    publisher example: Wired
+    kind example: rss
+    enabled example: true
     """
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("sources"), list):

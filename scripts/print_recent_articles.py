@@ -1,8 +1,9 @@
-"""Download enabled feeds and print how many stories are from the last 8 days.
+"""Download enabled feeds and print how many stories are still new.
 
-Reading the publisher list happens in load_source_addresses. Downloading one
-feed happens in download_source_content. Choosing which stories to keep
-happens in kept_articles. This file only calls those three and prints.
+Step 1 reads the publisher list. Step 2 downloads one feed. Step 3 keeps
+stories from the last 8 days. Step 4 ranks those stories and caps the list.
+Step 5 drops any story already recorded in data/seen.sqlite. This file only
+calls those five and prints.
 """
 
 import sys
@@ -11,9 +12,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from weekly_signal.ingestion.download_source_content import download_source_content  # noqa: E402
-from weekly_signal.ingestion.kept_articles import keep_recent_articles  # noqa: E402
-from weekly_signal.ingestion.load_source_addresses import load_source_addresses  # noqa: E402
+from weekly_signal.ingestion.step_1_load_source_addresses import load_source_addresses  # noqa: E402
+from weekly_signal.ingestion.step_2_download_source_content import download_source_content  # noqa: E402
+from weekly_signal.ingestion.step_3_kept_articles import keep_recent_articles  # noqa: E402
+from weekly_signal.ingestion.step_4_rank_candidates import rank_candidates  # noqa: E402
+from weekly_signal.ingestion.step_5_skip_seen_articles import (  # noqa: E402
+    load_seen_ids,
+    skip_seen_articles,
+)
 
 
 def main() -> None:
@@ -23,11 +29,16 @@ def main() -> None:
         if source.enabled:
             articles.extend(download_source_content(source))
     kept = keep_recent_articles(articles)
+    candidates = rank_candidates(kept)
+    seen_ids = load_seen_ids(ROOT / "data" / "seen.sqlite")
+    fresh = skip_seen_articles(candidates, seen_ids)
     print(f"downloaded {len(articles)}")
     print(f"kept {len(kept)}")
     print(f"dropped {len(articles) - len(kept)}")
+    print(f"candidates {len(candidates)}")
+    print(f"already seen {len(candidates) - len(fresh)}")
     print()
-    for article in kept[:10]:
+    for article in fresh[:10]:
         published = article.published_at.strftime("%Y-%m-%d")
         print(f"{published}  {article.publisher}  {article.title}")
 

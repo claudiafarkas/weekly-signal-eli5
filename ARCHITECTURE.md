@@ -2,23 +2,29 @@
 
 Less noise. More signal.
 
-This page describes the pipeline as the files work today. A run reads the publisher list, downloads each enabled feed, and keeps the stories from the last 8 days.
+This page describes the pipeline as the files work today. A run reads the publisher list, downloads each enabled feed, keeps the stories from the last 8 days, caps that list, and drops stories already used.
 
 ## Run
 
-`scripts/print_recent_articles.py` is the command for this stage. It calls three library functions, in order. Those functions live in `src/weekly_signal/ingestion/`. They wait to be called. They do not call each other, and they are not scripts.
+`scripts/print_recent_articles.py` is the command for this stage. It calls five library functions, in order. Those functions live in `src/weekly_signal/ingestion/`. The file names start with the step number. They wait to be called. They do not call each other, and they are not scripts.
 
 ```text
 config/sources.yaml
         │
         ▼
-load_source_addresses          Source records: who to read, and where
+step_1_load_source_addresses   Source records: who to read, and where
         │
         ▼
-download_source_content        Article records: one story per feed item
+step_2_download_source_content Article records: one story per feed item
         │
         ▼
-keep_recent_articles           the same articles, minus old and repeated ones
+step_3_kept_articles           the same articles, minus old and repeated ones
+        │
+        ▼
+step_4_rank_candidates         at most 40 stories for the model
+        │
+        ▼
+step_5_skip_seen_articles      drop ids already stored in data/seen.sqlite
         │
         ▼
 print counts, then 10 titles
@@ -42,17 +48,17 @@ The pipeline does not hard-code these sites. Adding or removing a publisher is a
 
 ## Library
 
-### `load_source_addresses`
+### Step 1: `load_source_addresses`
 
-File: `src/weekly_signal/ingestion/load_source_addresses.py`
+File: `src/weekly_signal/ingestion/step_1_load_source_addresses.py`
 
 Reads `config/sources.yaml` and returns `Source` records, including publishers that are turned off. A `Source` is an address. It has no title, date, or article body.
 
 The function raises `ValueError` when the file is not a publisher list, an entry is missing a required field, or two entries share an `id`.
 
-### `download_source_content`
+### Step 2: `download_source_content`
 
-File: `src/weekly_signal/ingestion/download_source_content.py`
+File: `src/weekly_signal/ingestion/step_2_download_source_content.py`
 
 Takes one `Source` and downloads `source.url`. Each feed item with a title and a link becomes an `Article`:
 
@@ -71,9 +77,9 @@ The script calls this once per enabled source and stacks the articles into one l
 
 URL normalization lowercases the host, drops the fragment, and removes `utm_*`, `fbclid`, and `gclid`. The same story with a different tracking parameter keeps the same `article_id`.
 
-### `keep_recent_articles`
+### Step 3: `keep_recent_articles`
 
-File: `src/weekly_signal/ingestion/kept_articles.py`
+File: `src/weekly_signal/ingestion/step_3_kept_articles.py`
 
 Takes the combined list. One pass keeps a story when all of these are true:
 
@@ -82,6 +88,22 @@ Takes the combined list. One pass keeps a story when all of these are true:
 - this `article_id` has not already been kept
 
 The first copy of an id stays. Later copies are dropped. Stories with no date are dropped, because the filter cannot tell whether they belong to this week.
+
+### Step 4: `rank_candidates`
+
+File: `src/weekly_signal/ingestion/step_4_rank_candidates.py`
+
+Takes the kept list. Each story gets one point for each topic word found as a whole word in the title, description, or excerpt. The words are AI, artificial intelligence, data, chip, chips, security, privacy, software, business, startup, market, and regulation.
+
+The strongest scores come first. Eight slots stay open for stories that scored zero, so an unusual headline can still reach the model. The list stops at 40. If there are fewer strong matches, the spare slots go to zero-score stories.
+
+### Step 5: `skip_seen_articles`
+
+File: `src/weekly_signal/ingestion/step_5_skip_seen_articles.py`
+
+Takes the shortlist and the set of `article_id`s in `data/seen.sqlite`. A story already in that file is dropped. The others stay in the same order. A missing file means nothing has been recorded yet, so every candidate stays.
+
+`remember_seen_articles` writes ids into that file. The print command does not call it. Recording waits until a letter is sent, so a story that was only shortlisted can still be chosen next week.
 
 ## Records
 
@@ -97,6 +119,8 @@ The first copy of an id stays. Later copies are dropped. Stories with no date ar
 
 | Test file | What it checks |
 | --- | --- |
-| `tests/test_load_sources.py` | The publisher list loads, a bad entry fails, and the real config contains the expected ids |
-| `tests/test_download_source_content.py` | A saved feed becomes one article, tracking parameters do not change the id, and a failed download returns nothing |
-| `tests/test_keep_recent_articles.py` | Old stories, undated stories, and repeated ids are dropped |
+| `tests/test_step_1_load_source_addresses.py` | The publisher list loads, a bad entry fails, and the real config contains the expected ids |
+| `tests/test_step_2_download_source_content.py` | A saved feed becomes one article, tracking parameters do not change the id, and a failed download returns nothing |
+| `tests/test_step_3_kept_articles.py` | Old stories, undated stories, and repeated ids are dropped |
+| `tests/test_step_4_rank_candidates.py` | Higher topic scores come first, the list stops at 40, and a zero-score slice stays |
+| `tests/test_step_5_skip_seen_articles.py` | A recorded id is dropped, a missing file skips nothing, and saving the same id twice keeps one row |

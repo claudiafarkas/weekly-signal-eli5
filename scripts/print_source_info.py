@@ -2,7 +2,7 @@
 
 Run this when you want to see the list, or to find out that an entry is
 invalid. Reading the file and checking each publisher happens in
-weekly_signal.ingestion.load_source_addresses. Nothing is stored in a database.
+weekly_signal.ingestion.step_1_load_source_addresses. Nothing is stored in a database.
 """
 
 import sys

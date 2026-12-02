@@ -6,8 +6,8 @@ A Sunday letter on technology, data, and business. Python will collect the news,
 
 ## Layout
 
-- `src/weekly_signal/` — the pipeline. `ingestion/load_source_addresses.py` reads the publisher list. `ingestion/download_source_content.py` downloads one feed. `ingestion/kept_articles.py` keeps stories from the last 8 days and drops repeated ids.
-- `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` downloads the feeds and prints how many stories were kept. Scripts stay thin. The work they call lives in `src/`.
+- `src/weekly_signal/ingestion/` — the pipeline, numbered in run order. `step_1_load_source_addresses.py` reads the publisher list. `step_2_download_source_content.py` downloads one feed. `step_3_kept_articles.py` keeps stories from the last 8 days. `step_4_rank_candidates.py` scores those stories and caps the list at 40. `step_5_skip_seen_articles.py` drops stories already recorded in `data/seen.sqlite`.
+- `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the five steps and prints the counts. Scripts stay thin. The work they call lives in `src/`.
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
 - `web/` — the landing page, deployed later on Vercel.
 - Supabase will hold the hosted list. Render will run the weekly job. Resend will deliver the letter. None of those are connected yet.

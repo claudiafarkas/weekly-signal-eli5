@@ -1,5 +1,5 @@
-"""Load the publisher list. Feed downloads live in download_source_content.py. The 8-day filter lives in kept_articles.py."""
+"""Load the publisher list. Later steps live in step_2 through step_5."""
 
-from weekly_signal.ingestion.load_source_addresses import load_source_addresses
+from weekly_signal.ingestion.step_1_load_source_addresses import load_source_addresses
 
 __all__ = ["load_source_addresses"]

@@ -17,7 +17,7 @@ def _article(title: str = "Chip export rules", url: str = "https://example.com/c
     )
 
 
-def _selection(article: Article, big_picture: str, eli5: str) -> Selection:
+def _selection(article: Article, big_picture: str, eli5: str, what_it_means: str) -> Selection:
     row = ScoreRow(
         article=article,
         importance=5,
@@ -27,6 +27,7 @@ def _selection(article: Article, big_picture: str, eli5: str) -> Selection:
         reason="kept because importance is 5",
         big_picture=big_picture,
         eli5=eli5,
+        what_it_means=what_it_means,
     )
     return Selection(rows=[row], chosen=[article], limit=12)
 
@@ -42,6 +43,7 @@ def test_the_letter_uses_the_gazette_name_and_the_story_text() -> None:
             article,
             "Chip makers lose orders.\n\nFactories wait longer for parts.",
             "A shop cannot sell its best toys.\n\nThe kids who wanted them have to wait.",
+            "Chip buyers face a tighter supply.\n\nLawmakers still have to decide what happens next.",
         ),
         issued_on=datetime(2026, 12, 1).date(),
     )
@@ -57,12 +59,14 @@ def test_the_letter_uses_the_gazette_name_and_the_story_text() -> None:
     assert "The kids who wanted them have to wait." in page
     assert "The big picture" in page
     assert "In plain words" in page
+    assert "What does this mean?" in page
+    assert "Lawmakers still have to decide what happens next." in page
 
 
 def test_story_text_is_escaped() -> None:
     article = _article(title='<script>alert("x")</script>')
     page = render_letter(
-        _selection(article, "Safe & sound.", "A <b>plain</b> story."),
+        _selection(article, "Safe & sound.", "A <b>plain</b> story.", "Companies wait.\n\nThe next rule is unsettled."),
         issued_on=datetime(2026, 12, 1).date(),
     )
 

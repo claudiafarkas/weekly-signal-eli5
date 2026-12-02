@@ -1,9 +1,9 @@
 """Ask the model to score stories and explain the ones that stay.
 
 The model scores importance, relevance, and learning from 1 to 5. A story
-stays when any score is 3 or higher. At most 12 stories stay. For each story it also writes the big
-picture and a plain explanation. The publisher, URL, and date stay on the
-Article that came from the feed.
+stays when any score is 3 or higher. The letter keeps the one story that
+ranks first, written to about a five-minute read. The publisher, URL, and
+date stay on the Article that came from the feed.
 """
 
 import json
@@ -15,7 +15,7 @@ import httpx
 
 from weekly_signal.models import Article
 
-MAX_STORIES = 12
+MAX_STORIES = 1
 MAX_INPUT = 40
 
 # Standard gpt-5-nano rates per 1M tokens, checked 25 Nov 2026.
@@ -26,8 +26,8 @@ _OUTPUT_TOKENS_PER_STORY = 1000
 
 RULE = (
     "A story stays when importance, relevance, or learning is 3 or higher. "
-    "At most 12 stories stay. If fewer clear the bar, "
-    "only those stay. If none do, nothing is mailed."
+    "The letter keeps the one story that ranks first. "
+    "If none clear the bar, nothing is mailed."
 )
 
 _SCORE_SYSTEM = """Score every story for a weekly letter on technology, data, and business.
@@ -44,14 +44,20 @@ _EXPLAIN_SYSTEM = """Write the explanations for a weekly letter. Use only the fe
 
 A one-sentence answer is wrong. Separate paragraphs with a blank line.
 
-big_picture is exactly 3 paragraphs and at least 160 words:
+The whole answer is one story of about 900 to 1,100 words, a five-minute read. Stop there.
+
+big_picture is exactly 3 paragraphs and about 400 words:
 - Paragraph 1: name the specific people, companies, or groups in the story and what changes for each of them.
 - Paragraph 2: what happened, in the order the feed tells it, and why it is happening.
 - Paragraph 3: the problem this causes or the problem it solves, what has already resulted, and what is still open.
 
-eli5 is exactly 2 paragraphs and at least 120 words, in everyday words:
+eli5 is exactly 2 paragraphs and about 300 words, in everyday words:
 - Paragraph 1: retell the story in order and keep the important names and numbers.
 - Paragraph 2: one concrete comparison, then return to what actually happened and why a reader should care.
+
+what_it_means answers the question "What does this mean?" in exactly 2 paragraphs and about 250 words:
+- Paragraph 1: what this changes for the companies, the industry, and the economy named in the story.
+- Paragraph 2: what happens now, what is still unsettled, and who has to respond.
 """
 
 
@@ -76,6 +82,7 @@ class ScoreRow:
     reason: str
     big_picture: str
     eli5: str
+    what_it_means: str
 
 
 @dataclass(frozen=True)
@@ -125,6 +132,7 @@ def format_selection_trace(selection: Selection) -> str:
         if row.verdict == "keep":
             lines.extend(_labeled("Big picture", row.big_picture, "      "))
             lines.extend(_labeled("ELI5", row.eli5, "      "))
+            lines.extend(_labeled("What does this mean?", row.what_it_means, "      "))
     lines.append("Letter:")
     if selection.chosen:
         by_id = {row.article.article_id: row for row in selection.rows}
@@ -134,6 +142,7 @@ def format_selection_trace(selection: Selection) -> str:
             lines.append(f"   {article.url}")
             lines.extend(_labeled("Big picture", row.big_picture, "   "))
             lines.extend(_labeled("ELI5", row.eli5, "   "))
+            lines.extend(_labeled("What does this mean?", row.what_it_means, "   "))
         lines.append(f"Chosen {len(selection.chosen)}.")
     else:
         lines.append("Chosen 0.")
@@ -222,11 +231,12 @@ def _score_schema() -> dict:
 
 def _explanation_schema() -> dict:
     return _stories_schema(
-        required=["article_id", "big_picture", "eli5"],
+        required=["article_id", "big_picture", "eli5", "what_it_means"],
         properties={
             "article_id": {"type": "string"},
             "big_picture": {"type": "string"},
             "eli5": {"type": "string"},
+            "what_it_means": {"type": "string"},
         },
     )
 
@@ -255,12 +265,18 @@ def _score_prompt(articles: list[Article]) -> str:
 
 
 def _explain_prompt(articles: list[Article], *, rewrite: bool) -> str:
-    opening = "TASK: explain\n"
+    opening = (
+        "TASK: explain\n"
+        "Explain only the story below. Copy its article_id exactly. "
+        "Do not write about any other story.\n"
+    )
     if rewrite:
         opening += (
             "Rewrite. The previous answer was too short. "
-            "big_picture must be 3 paragraphs and at least 160 words. "
-            "eli5 must be 2 paragraphs and at least 120 words. "
+            "The whole answer is about 900 to 1,100 words. "
+            "big_picture must be 3 paragraphs and about 400 words. "
+            "eli5 must be 2 paragraphs and about 300 words. "
+            "what_it_means must be 2 paragraphs and about 250 words. "
             "Put a blank line between paragraphs.\n"
         )
     return opening + "\n" + _story_blocks(articles)
@@ -288,26 +304,41 @@ def _story_blocks(articles: list[Article]) -> str:
 def _load_explanations(
     articles: list[Article],
     complete: Callable[[str], str],
-) -> dict[str, tuple[str, str]]:
-    found = _parse_explanations(complete(_explain_prompt(articles, rewrite=False)))
-    thin = [
-        article
-        for article in articles
-        if _thin_explanation(found.get(article.article_id, ("", "")))
-    ]
-    if thin:
-        found.update(_parse_explanations(complete(_explain_prompt(thin, rewrite=True))))
+) -> dict[str, tuple[str, str, str]]:
+    found: dict[str, tuple[str, str, str]] = {}
+    for article in articles:
+        explanation = _one_explanation(article, complete, rewrite=False)
+        if _thin_explanation(explanation):
+            explanation = _one_explanation(article, complete, rewrite=True)
+        found[article.article_id] = explanation
     return found
 
 
-def _with_explanation(row: ScoreRow, explanation: tuple[str, str] | None) -> ScoreRow:
+def _one_explanation(
+    article: Article,
+    complete: Callable[[str], str],
+    *,
+    rewrite: bool,
+) -> tuple[str, str, str]:
+    parsed = _parse_explanations(complete(_explain_prompt([article], rewrite=rewrite)))
+    matched = parsed.get(article.article_id)
+    if matched is not None:
+        return matched
+    # One story was sent. If the model returns exactly one explanation, it
+    # belongs to that story even when the copied id is wrong.
+    if len(parsed) == 1:
+        return next(iter(parsed.values()))
+    return "", "", ""
+
+
+def _with_explanation(row: ScoreRow, explanation: tuple[str, str, str] | None) -> ScoreRow:
     if explanation is None:
         return row
-    big_picture, eli5 = explanation
-    return replace(row, big_picture=big_picture, eli5=eli5)
+    big_picture, eli5, what_it_means = explanation
+    return replace(row, big_picture=big_picture, eli5=eli5, what_it_means=what_it_means)
 
 
-def _parse_explanations(raw: str) -> dict[str, tuple[str, str]]:
+def _parse_explanations(raw: str) -> dict[str, tuple[str, str, str]]:
     try:
         payload = json.loads(raw)
         stories = payload["stories"]
@@ -315,24 +346,27 @@ def _parse_explanations(raw: str) -> dict[str, tuple[str, str]]:
         raise RuntimeError("The model explanations could not be read.") from error
     if not isinstance(stories, list):
         raise RuntimeError("The model explanations could not be read.")
-    found: dict[str, tuple[str, str]] = {}
+    found: dict[str, tuple[str, str, str]] = {}
     for item in stories:
         if not isinstance(item, dict) or "article_id" not in item:
             continue
         found[str(item["article_id"])] = (
             _plain(item.get("big_picture")),
             _plain(item.get("eli5")),
+            _plain(item.get("what_it_means")),
         )
     return found
 
 
-def _thin_explanation(explanation: tuple[str, str]) -> bool:
-    big_picture, eli5 = explanation
+def _thin_explanation(explanation: tuple[str, str, str]) -> bool:
+    big_picture, eli5, what_it_means = explanation
     return (
         len(_paragraphs(big_picture)) < 3
-        or len(big_picture.split()) < 160
+        or len(big_picture.split()) < 280
         or len(_paragraphs(eli5)) < 2
-        or len(eli5.split()) < 120
+        or len(eli5.split()) < 200
+        or len(_paragraphs(what_it_means)) < 2
+        or len(what_it_means.split()) < 180
     )
 
 
@@ -430,6 +464,7 @@ def _apply_cap(scored: list[_Scored], limit: int) -> tuple[list[ScoreRow], list[
                 reason=reason,
                 big_picture=item.big_picture,
                 eli5=item.eli5,
+                what_it_means="",
             )
         )
     chosen = [scored[index].article for index in kept_indexes]

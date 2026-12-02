@@ -79,7 +79,7 @@ export function SubscribeForm() {
           disabled={phase === "submitting"}
         />
         <button type="submit" disabled={phase === "submitting"}>
-          {phase === "submitting" ? "Saving…" : "Send me the letter"}
+          {phase === "submitting" ? "Saving…" : "Get Sunday's issue free"}
         </button>
       </div>
       {error ? (
@@ -88,8 +88,7 @@ export function SubscribeForm() {
         </p>
       ) : (
         <p className="fine-print">
-          One letter each Sunday. You will confirm by email before the first
-          issue arrives. Unsubscribe any time.
+          Free. Issue 002 lands next Sunday. Unsubscribe any time.
         </p>
       )}
     </form>

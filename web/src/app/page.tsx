@@ -1,80 +1,90 @@
 import { SubscribeForm } from "@/components/SubscribeForm";
 
-const SECTIONS = [
-  ["The Big Story", "The one development that defined the week."],
-  ["AI & Technology", "Models, software, and the tools people are building with."],
-  ["Data & Engineering", "Pipelines, databases, cloud, and how systems are put together."],
-  ["Business & Markets", "Companies, capital, and shifts that change the industry."],
-  ["Beyond the Tech Bubble", "Economics and events that explain the wider picture."],
-  ["Connecting the Dots", "A link between two stories, when one is actually there."],
-  ["The 5-Minute Deep Dive", "One idea from the week, taught properly."],
-] as const;
-
 export default function HomePage() {
   return (
     <main className="page">
       <header className="masthead">
-        <span>A Sunday letter</span>
-        <span>Next issue · {nextIssueLabel()}</span>
+        <div className="nameplate">
+          <h1>The Cloud&apos;s Gazette</h1>
+          <p className="tagline">The Weekly Signal</p>
+        </div>
+        <p className="issue-line">
+          <span>Vol. 01 · Issue 001</span>
+          <span>{issueDate()}</span>
+        </p>
       </header>
 
-      <h1 className="wordmark">The Weekly Signal</h1>
-      <p className="tagline">Less noise. More signal.</p>
-      <p className="deck">
-        The news in technology, data, and business, read through the week and
-        reduced to what is worth understanding. Complicated ideas, explained
-        in plain language.
-      </p>
+      <div className="pitch">
+        <p className="hook">Tech news, translated.</p>
+        <p className="promise">
+          One Sunday email. The week&apos;s biggest cloud and AI story, explained in
+          plain words. 5-minute read.
+        </p>
+      </div>
 
-      <SubscribeForm />
-
-      <hr className="rule" />
-
-      <section aria-labelledby="anatomy-heading">
-        <h2 id="anatomy-heading" className="section-kicker">
-          How a story is told
-        </h2>
-        <dl className="anatomy">
-          <div>
-            <dt>What happened</dt>
-            <dd>The facts, short enough to read once.</dd>
-          </div>
-          <div>
-            <dt>Explain it simply</dt>
-            <dd>The idea, without assuming you already know the term.</dd>
-          </div>
-          <div>
-            <dt>Why it matters</dt>
-            <dd>Who it affects, and what is still unsettled.</dd>
-          </div>
-        </dl>
+      <section className="offer" aria-label="Get the letter">
+        <SubscribeForm />
       </section>
 
-      <hr className="rule" />
+      <article className="story">
+        <p className="kicker">This week&apos;s issue</p>
+        <p className="dateline">
+          <span>November 30, 2026 · Ars Technica</span>
+          <a href="https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/">
+            Read the original
+          </a>
+        </p>
+        <h2>Amazon takes another shot at productivity software, this time with AI agents</h2>
+        <p className="lede">
+          Amazon has opened three work apps, Quick Docs, Quick Sheets, and Quick
+          Slides, inside AWS Quick. An agent in each one can edit the file, leave
+          a comment, and show its own cursor.
+        </p>
+        <div className="beats">
+          <section>
+            <h3>The big picture</h3>
+            <p>
+              The apps belong to AWS Quick, the business assistant Amazon opened
+              in October 2025. The agent is meant to change the document, not
+              only suggest a change. A person can watch the cursor and see which
+              edit is the agent&apos;s.
+            </p>
+          </section>
+          <section>
+            <h3>In plain words</h3>
+            <p>
+              These are the usual office files: a document, a spreadsheet, and
+              slides. The new part is a helper that can change the file and mark
+              what it changed. It is closer to someone at the same desk than to a
+              spell-checker.
+            </p>
+          </section>
+          <section>
+            <h3>What does this mean?</h3>
+            <p>
+              Amazon is selling the agent inside the software a company already
+              uses for its files. Other office suites adding the same helper now
+              have a rival there. Still open: who answers for an edit the agent
+              made, and who keeps the file.
+            </p>
+          </section>
+        </div>
+      </article>
 
-      <section aria-labelledby="sections-heading">
-        <h2 id="sections-heading" className="section-kicker">
-          In the letter, when the week earns it
-        </h2>
-        <ul className="sections">
-          {SECTIONS.map(([title, detail]) => (
-            <li key={title}>
-              {title}
-              <span>{detail}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <footer className="footer">
-        <span>The Weekly Signal</span>
-        <span>Less noise. More signal.</span>
+      <footer className="colophon">
+        <p>Written by Claudia Farkas, who reads the week and writes the one story.</p>
+        <p>
+          <a href="/about">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy">Privacy</a>
+        </p>
+        <p>Your address is used only to send the Sunday letter.</p>
       </footer>
     </main>
   );
 }
 
-function nextIssueLabel(now = new Date()): string {
+function issueDate(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -98,10 +108,11 @@ function nextIssueLabel(now = new Date()): string {
     Date.UTC(Number(value("year")), Number(value("month")) - 1, Number(value("day")) + daysUntilSunday),
   );
 
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
-    day: "numeric",
+    weekday: "long",
     month: "long",
+    day: "numeric",
     year: "numeric",
   }).format(issue);
 }

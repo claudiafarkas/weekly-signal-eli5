@@ -18,9 +18,9 @@ const sans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "The Weekly Signal",
+  title: "The Cloud's Gazette",
   description:
-    "Less noise. More signal. A Sunday letter on technology, data, and business, explained clearly.",
+    "The Weekly Signal. A Sunday letter on technology, data, and business, explained clearly.",
 };
 
 export default function RootLayout({

@@ -70,7 +70,7 @@ def main() -> None:
         print(f"model usd {reply.usd:.4f} ({label})")
         return reply.text
 
-    limit = int(os.environ.get("MAX_STORIES", "12"))
+    limit = int(os.environ.get("MAX_STORIES", "1"))
     selection = select_stories(fresh, complete, limit=limit)
     print()
     print(format_selection_trace(selection))

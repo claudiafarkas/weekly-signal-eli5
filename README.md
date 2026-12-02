@@ -6,8 +6,8 @@ A Sunday letter on technology, data, and business. Python will collect the news,
 
 ## Layout
 
-- `src/weekly_signal/ingestion/` — the pipeline, numbered in run order. `step_1_load_source_addresses.py` reads the publisher list. `step_2_download_source_content.py` downloads one feed. `step_3_kept_articles.py` keeps stories from the last 8 days. `step_4_rank_candidates.py` scores those stories and caps the list at 40. `step_5_skip_seen_articles.py` drops stories already recorded in `data/seen.sqlite`. `editorial/step_6_select_stories.py` scores the rest and keeps at most 12. `editorial/step_7_render_letter.py` writes The Cloud's Gazette, subtitled The Weekly Signal.
-- `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the seven steps, prints every score, and writes `data/letter.html`. Scripts stay thin. The work they call lives in `src/`.
+- `src/weekly_signal/ingestion/` — the pipeline, numbered in run order. `step_1_load_source_addresses.py` reads the publisher list. `step_2_download_source_content.py` downloads one feed. `step_3_kept_articles.py` keeps stories from the last 8 days. `step_4_rank_candidates.py` scores those stories and caps the list at 40. `step_5_skip_seen_articles.py` drops stories already recorded in `data/seen.sqlite`. `editorial/step_6_select_stories.py` scores the rest and keeps the top story. `editorial/step_7_render_letter.py` writes The Cloud's Gazette, subtitled The Weekly Signal.
+- `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the pipeline and writes `data/letter.html`. `scripts/send_gazette.py` mails that file through Gmail to the local signup list. Scripts stay thin. The work they call lives in `src/`.
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
 - `web/` — the landing page, deployed later on Vercel.
 - Supabase will hold the hosted list. Render will run the weekly job. Resend will deliver the letter. None of those are connected yet.

@@ -27,13 +27,13 @@ step_4_rank_candidates         at most 40 stories for the model
 step_5_skip_seen_articles      drop ids already stored in data/seen.sqlite
         │
         ▼
-step_6_select_stories          model scores, Python keeps at most 12
+step_6_select_stories          model scores, Python keeps the top story
         │
         ▼
 step_7_render_letter           HTML page: The Cloud's Gazette
         │
         ▼
-print every score, then the page path
+step_8_send_letter             Gmail sends that page to the signup list
 ```
 
 `scripts/print_source_info.py` is a separate command. It calls only `load_source_addresses` and prints each publisher with its feed URL. Use it to check the list without downloading.
@@ -115,7 +115,7 @@ Takes the shortlist and the set of `article_id`s in `data/seen.sqlite`. A story 
 
 File: `src/weekly_signal/editorial/step_6_select_stories.py`
 
-Sends the remaining stories to the model. The model returns three scores from 1 to 5: importance, relevance, and learning. A second request then writes the big picture and ELI5 for the stories that stay. The big picture is three paragraphs and the ELI5 is two, using only the feed text. A short answer is sent back once for a rewrite. Python applies the bar. A story stays when importance, relevance, or learning is 3 or higher. The letter holds at most 12. Stories that clear the bar after the 12th are marked `CUT`. A story that misses the bar is marked `DROP`. The big picture and ELI5 print on every story that cleared the bar. If none stay, the trace says nothing is mailed.
+Sends the remaining stories to the model. The model returns three scores from 1 to 5: importance, relevance, and learning. Each story that stays then gets its own request for the big picture, the ELI5, and a "What does this mean?" section. The big picture is three paragraphs, the ELI5 is two, and the meaning section is two, using only the feed text. A short answer is sent back once for a rewrite. Python applies the bar. A story stays when importance, relevance, or learning is 3 or higher. The letter keeps the one story that ranks first, written to about a five-minute read. Stories that clear the bar after that one are marked `CUT`. A story that misses the bar is marked `DROP`. The big picture and ELI5 print on every story that cleared the bar. If none stay, the trace says nothing is mailed.
 
 The publisher, URL, and date on each chosen story are the ones from the feed. The run stops before the request when the estimated cost is above `MAX_LLM_USD_PER_RUN` ($0.25).
 
@@ -124,6 +124,12 @@ The publisher, URL, and date on each chosen story are the ones from the feed. Th
 File: `src/weekly_signal/editorial/step_7_render_letter.py`
 
 Turns the chosen stories into one HTML page. The title is The Cloud's Gazette. The subtitle is The Weekly Signal. Each story shows the feed date, publisher, title, link, big picture, and ELI5. The print command writes that page to `data/letter.html`. An empty selection writes no page.
+
+### Step 8: `send_letter`
+
+File: `src/weekly_signal/delivery/step_8_send_letter.py`
+
+`scripts/send_gazette.py` reads `data/letter.html` and the addresses in `web/.data/signups.json`, then asks the Gmail API to send one message to each address. `scripts/authorize_gmail.py` is the one-time consent step that creates `GMAIL_REFRESH_TOKEN`. An empty list sends nothing.
 
 ## Records
 

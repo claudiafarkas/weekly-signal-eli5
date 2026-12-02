@@ -1,8 +1,9 @@
 """Turn the chosen stories into one HTML letter.
 
 The page title is The Cloud's Gazette. The subtitle is The Weekly Signal.
-Publisher, URL, and date come from the feed. The big picture and ELI5 come
-from step 6. An empty selection produces no page.
+Publisher, URL, and date come from the feed. The big picture, the plain
+explanation, and "What does this mean?" come from step 6. An empty selection
+produces no page.
 """
 
 import html
@@ -142,6 +143,7 @@ def _story(row) -> str:
       <h2>{heading}</h2>
       {_section("The big picture", row.big_picture)}
       {_section("In plain words", row.eli5)}
+      {_section("What does this mean?", row.what_it_means)}
     </article>"""
 
 

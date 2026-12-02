@@ -81,7 +81,7 @@ def test_scores_at_2_or_below_drop_the_story() -> None:
     assert "Nothing is mailed." in trace
 
 
-def test_three_stories_that_clear_the_bar_all_stay() -> None:
+def test_only_the_highest_story_stays_when_several_clear_the_bar() -> None:
     stories = [_article("one"), _article("two"), _article("three"), _article("no")]
     scores = [
         _score("one", 5, 1, 1),
@@ -93,20 +93,21 @@ def test_three_stories_that_clear_the_bar_all_stay() -> None:
     selection = select_stories(stories, _complete(scores))
     trace = format_selection_trace(selection)
 
-    assert [article.article_id for article in selection.chosen] == ["one", "three", "two"]
-    assert "Chosen 3." in trace
+    assert [article.article_id for article in selection.chosen] == ["one"]
+    assert "Chosen 1." in trace
     assert "Nothing is mailed." not in trace
 
 
-def test_the_letter_stops_at_12_even_when_more_clear_the_bar() -> None:
+def test_the_letter_keeps_the_one_story_that_ranks_first() -> None:
     stories = [_article(f"s{index}") for index in range(15)]
     scores = [_score(story.article_id, 5, 5, 5) for story in stories]
 
     selection = select_stories(stories, _complete(scores))
     trace = format_selection_trace(selection)
 
-    assert len(selection.chosen) == 12
-    assert trace.count("left out because the letter holds 12") == 3
+    assert len(selection.chosen) == 1
+    assert selection.chosen[0].article_id == "s0"
+    assert trace.count("left out because the letter holds 1") == 14
     assert RULE in trace
 
 
@@ -121,12 +122,17 @@ def test_a_kept_story_prints_the_big_picture_and_an_eli5() -> None:
         "Some countries are told they cannot sell certain computer chips, "
         "like being told you cannot trade your best building blocks."
     )
+    payload["what_it_means"] = (
+        "Chip buyers and the factories that depend on them face a tighter supply. "
+        "What happens next depends on whether the rule stays in place."
+    )
 
     selection = select_stories([story], _complete([payload]))
     trace = format_selection_trace(selection)
 
     assert "Big picture: Chip makers" in trace
     assert "ELI5: Some countries" in trace
+    assert "What does this mean?: Chip buyers" in trace
     assert story.url in trace
 
 
@@ -166,18 +172,59 @@ def test_a_full_explanation_is_not_rewritten() -> None:
     prompts: list[str] = []
     big_picture = "\n\n".join(["Chip makers lose orders this week. " * 30 for _ in range(3)])
     eli5 = "\n\n".join(["A shop cannot sell its best toys. " * 25 for _ in range(2)])
+    what_it_means = "\n\n".join(["Chip buyers now wait longer for parts. " * 20 for _ in range(2)])
 
     def complete(prompt: str) -> str:
         prompts.append(prompt)
         story = _score("chip", 5, 1, 1)
         story["big_picture"] = big_picture
         story["eli5"] = eli5
+        story["what_it_means"] = what_it_means
         return json.dumps({"stories": [story]})
 
     trace = format_selection_trace(select_stories([_article("chip")], complete))
 
     assert not any("Rewrite" in prompt for prompt in prompts)
     assert big_picture.split("\n\n")[2].strip() in trace
+
+
+def _long_section(sentence: str, paragraphs: int, copies: int) -> str:
+    return "\n\n".join([sentence * copies for _ in range(paragraphs)])
+
+
+def test_each_story_is_explained_on_its_own() -> None:
+    prompts: list[str] = []
+
+    def complete(prompt: str) -> str:
+        prompts.append(prompt)
+        if prompt.startswith("TASK: score"):
+            return json.dumps(
+                {"stories": [_score("alpha", 5, 5, 5), _score("beta", 4, 4, 4)]}
+            )
+        asked = "alpha" if "article_id: alpha\n" in prompt else "beta"
+        return json.dumps(
+            {
+                "stories": [
+                    {
+                        "article_id": "wrong",
+                        "big_picture": _long_section(f"This is about {asked} only. ", 3, 30),
+                        "eli5": _long_section(f"This is about {asked} only. ", 2, 25),
+                        "what_it_means": _long_section(f"This is about {asked} only. ", 2, 20),
+                    }
+                ]
+            }
+        )
+
+    trace = format_selection_trace(
+        select_stories([_article("alpha"), _article("beta")], complete)
+    )
+    explain_prompts = [prompt for prompt in prompts if prompt.startswith("TASK: explain")]
+
+    assert len(explain_prompts) == 1
+    assert "article_id: alpha" in explain_prompts[0]
+    assert "article_id: beta" not in explain_prompts[0]
+    assert "This is about alpha only." in trace
+    assert "missing from the model reply" not in trace
 
 
 def test_a_missing_or_invalid_score_drops_that_story() -> None:

@@ -1,6 +1,6 @@
 """Send data/letter.html to the addresses saved by the signup page.
 
-Gmail sends the messages. This file reads the letter and the local signup
+Resend sends the messages. This file reads the letter and the local signup
 list, then calls step_8_send_letter.
 """
 
@@ -12,8 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from weekly_signal.delivery.step_8_send_letter import (  # noqa: E402
-    access_token_from_env,
+    ResendNotConfigured,
     load_signups,
+    resend_config_from_env,
     send_letter,
 )
 
@@ -39,15 +40,16 @@ def main() -> None:
     if not recipients:
         print("No signups yet. The list is web/.data/signups.json.")
         return
-    sender = os.environ.get("GMAIL_SENDER", "")
-    if not sender:
-        print("GMAIL_SENDER is missing. Put the Gmail address that sends the letter in .env.")
+    try:
+        api_key, sender = resend_config_from_env()
+    except ResendNotConfigured as error:
+        print(error)
         return
     sent = send_letter(
         letter_path.read_text(encoding="utf-8"),
         recipients,
         sender=sender,
-        access_token=access_token_from_env(),
+        api_key=api_key,
     )
     print(f"sent {len(sent)}")
     for address in sent:

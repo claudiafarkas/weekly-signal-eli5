@@ -1,8 +1,8 @@
 """Ask the model to score stories and explain the ones that stay.
 
 The model scores importance, relevance, and learning from 1 to 5. A story
-stays when any score is 3 or higher. The letter keeps the one story that
-ranks first, written to about a five-minute read. The publisher, URL, and
+stays when any score is 3 or higher. The letter keeps the highest of those
+stories, up to five. A thin week can be shorter. The publisher, URL, and
 date stay on the Article that came from the feed.
 """
 
@@ -15,7 +15,7 @@ import httpx
 
 from weekly_signal.models import Article
 
-MAX_STORIES = 1
+MAX_STORIES = 5
 MAX_INPUT = 40
 
 # Standard gpt-5-nano rates per 1M tokens, checked 25 Nov 2026.
@@ -26,8 +26,8 @@ _OUTPUT_TOKENS_PER_STORY = 1000
 
 RULE = (
     "A story stays when importance, relevance, or learning is 3 or higher. "
-    "The letter keeps the one story that ranks first. "
-    "If none clear the bar, nothing is mailed."
+    "The letter keeps the highest of those stories, up to 5. "
+    "A thin week can be shorter. If none clear the bar, nothing is mailed."
 )
 
 _SCORE_SYSTEM = """Score every story for a weekly letter on technology, data, and business.
@@ -42,20 +42,17 @@ Return scores only.
 
 _EXPLAIN_SYSTEM = """Write the explanations for a weekly letter. Use only the feed text in the user message. Do not add facts, names, or numbers that are not there.
 
-A one-sentence answer is wrong. Separate paragraphs with a blank line.
+A one-sentence answer is wrong. Separate paragraphs with a blank line. The Sunday letter carries three to five stories, so this story stays short.
 
-The whole answer is one story of about 900 to 1,100 words, a five-minute read. Stop there.
-
-big_picture is exactly 3 paragraphs and about 400 words:
+big_picture is exactly 2 paragraphs and about 120 words:
 - Paragraph 1: name the specific people, companies, or groups in the story and what changes for each of them.
-- Paragraph 2: what happened, in the order the feed tells it, and why it is happening.
-- Paragraph 3: the problem this causes or the problem it solves, what has already resulted, and what is still open.
+- Paragraph 2: what happened, in the order the feed tells it, the problem this causes or solves, and what is still open.
 
-eli5 is exactly 2 paragraphs and about 300 words, in everyday words:
+eli5 is exactly 2 paragraphs and about 90 words, in everyday words:
 - Paragraph 1: retell the story in order and keep the important names and numbers.
 - Paragraph 2: one concrete comparison, then return to what actually happened and why a reader should care.
 
-what_it_means answers the question "What does this mean?" in exactly 2 paragraphs and about 250 words:
+what_it_means answers the question "What does this mean?" in exactly 2 paragraphs and about 80 words:
 - Paragraph 1: what this changes for the companies, the industry, and the economy named in the story.
 - Paragraph 2: what happens now, what is still unsettled, and who has to respond.
 """
@@ -273,10 +270,9 @@ def _explain_prompt(articles: list[Article], *, rewrite: bool) -> str:
     if rewrite:
         opening += (
             "Rewrite. The previous answer was too short. "
-            "The whole answer is about 900 to 1,100 words. "
-            "big_picture must be 3 paragraphs and about 400 words. "
-            "eli5 must be 2 paragraphs and about 300 words. "
-            "what_it_means must be 2 paragraphs and about 250 words. "
+            "big_picture must be 2 paragraphs and about 120 words. "
+            "eli5 must be 2 paragraphs and about 90 words. "
+            "what_it_means must be 2 paragraphs and about 80 words. "
             "Put a blank line between paragraphs.\n"
         )
     return opening + "\n" + _story_blocks(articles)
@@ -361,12 +357,12 @@ def _parse_explanations(raw: str) -> dict[str, tuple[str, str, str]]:
 def _thin_explanation(explanation: tuple[str, str, str]) -> bool:
     big_picture, eli5, what_it_means = explanation
     return (
-        len(_paragraphs(big_picture)) < 3
-        or len(big_picture.split()) < 280
+        len(_paragraphs(big_picture)) < 2
+        or len(big_picture.split()) < 70
         or len(_paragraphs(eli5)) < 2
-        or len(eli5.split()) < 200
+        or len(eli5.split()) < 50
         or len(_paragraphs(what_it_means)) < 2
-        or len(what_it_means.split()) < 180
+        or len(what_it_means.split()) < 50
     )
 
 

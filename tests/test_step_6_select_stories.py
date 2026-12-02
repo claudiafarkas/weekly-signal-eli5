@@ -81,7 +81,7 @@ def test_scores_at_2_or_below_drop_the_story() -> None:
     assert "Nothing is mailed." in trace
 
 
-def test_only_the_highest_story_stays_when_several_clear_the_bar() -> None:
+def test_stories_that_clear_the_bar_stay_in_rank_order() -> None:
     stories = [_article("one"), _article("two"), _article("three"), _article("no")]
     scores = [
         _score("one", 5, 1, 1),
@@ -93,21 +93,20 @@ def test_only_the_highest_story_stays_when_several_clear_the_bar() -> None:
     selection = select_stories(stories, _complete(scores))
     trace = format_selection_trace(selection)
 
-    assert [article.article_id for article in selection.chosen] == ["one"]
-    assert "Chosen 1." in trace
+    assert [article.article_id for article in selection.chosen] == ["one", "three", "two"]
+    assert "Chosen 3." in trace
     assert "Nothing is mailed." not in trace
 
 
-def test_the_letter_keeps_the_one_story_that_ranks_first() -> None:
+def test_the_letter_keeps_at_most_five_stories() -> None:
     stories = [_article(f"s{index}") for index in range(15)]
     scores = [_score(story.article_id, 5, 5, 5) for story in stories]
 
     selection = select_stories(stories, _complete(scores))
     trace = format_selection_trace(selection)
 
-    assert len(selection.chosen) == 1
-    assert selection.chosen[0].article_id == "s0"
-    assert trace.count("left out because the letter holds 1") == 14
+    assert [article.article_id for article in selection.chosen] == ["s0", "s1", "s2", "s3", "s4"]
+    assert trace.count("left out because the letter holds 5") == 10
     assert RULE in trace
 
 
@@ -220,10 +219,11 @@ def test_each_story_is_explained_on_its_own() -> None:
     )
     explain_prompts = [prompt for prompt in prompts if prompt.startswith("TASK: explain")]
 
-    assert len(explain_prompts) == 1
+    assert len(explain_prompts) == 2
     assert "article_id: alpha" in explain_prompts[0]
-    assert "article_id: beta" not in explain_prompts[0]
+    assert "article_id: beta" in explain_prompts[1]
     assert "This is about alpha only." in trace
+    assert "This is about beta only." in trace
     assert "missing from the model reply" not in trace
 
 

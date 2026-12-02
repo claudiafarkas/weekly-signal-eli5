@@ -17,8 +17,8 @@ export default function HomePage() {
       <div className="pitch">
         <p className="hook">Tech news, translated.</p>
         <p className="promise">
-          One Sunday email. The week&apos;s biggest cloud and AI story, explained in
-          plain words. 5-minute read.
+          One Sunday email. Three to five cloud and AI stories from the week,
+          in plain words. About a ten-minute read.
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export default function HomePage() {
       </article>
 
       <footer className="colophon">
-        <p>Written by Claudia Farkas, who reads the week and writes the one story.</p>
+        <p>Written by Claudia Farkas, who reads the week and writes the Sunday stories.</p>
         <p>
           <a href="/about">About</a>
           <span aria-hidden="true"> · </span>

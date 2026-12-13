@@ -52,9 +52,9 @@ eli5 is exactly 2 paragraphs and about 90 words, in everyday words:
 - Paragraph 1: retell the story in order and keep the important names and numbers.
 - Paragraph 2: one concrete comparison, then return to what actually happened and why a reader should care.
 
-what_it_means answers the question "What does this mean?" in exactly 2 paragraphs and about 80 words:
-- Paragraph 1: what this changes for the companies, the industry, and the economy named in the story.
-- Paragraph 2: what happens now, what is still unsettled, and who has to respond.
+what_it_means answers "What does this mean?" by placing the headline inside its subject. Exactly 2 paragraphs and about 120 words. A reader who only has the headline should finish knowing the subject the fact belongs to, and what this article does and does not let them judge.
+- Paragraph 1: name the subject, which is wider than the headline. Put the article's fact inside that subject using only the feed: what the people in the piece were looking at, what they compared it with, and which limit the piece itself states, such as who was included, how long it ran, or what was left out. If the feed states no comparison and no limit, say that.
+- Paragraph 2: what the fact means for the companies or groups the article names, once that frame is in place. Close on what a reader still cannot judge from this piece alone.
 """
 
 
@@ -272,7 +272,9 @@ def _explain_prompt(articles: list[Article], *, rewrite: bool) -> str:
             "Rewrite. The previous answer was too short. "
             "big_picture must be 2 paragraphs and about 120 words. "
             "eli5 must be 2 paragraphs and about 90 words. "
-            "what_it_means must be 2 paragraphs and about 80 words. "
+            "what_it_means must be 2 paragraphs and about 120 words. "
+            "Name the subject first, then the comparison or limit the feed gives, "
+            "then what a reader still cannot judge. "
             "Put a blank line between paragraphs.\n"
         )
     return opening + "\n" + _story_blocks(articles)
@@ -362,7 +364,7 @@ def _thin_explanation(explanation: tuple[str, str, str]) -> bool:
         or len(_paragraphs(eli5)) < 2
         or len(eli5.split()) < 50
         or len(_paragraphs(what_it_means)) < 2
-        or len(what_it_means.split()) < 50
+        or len(what_it_means.split()) < 70
     )
 
 

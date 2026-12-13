@@ -62,10 +62,12 @@ export default function HomePage() {
           <section>
             <h3>What does this mean?</h3>
             <p>
-              Amazon is selling the agent inside the software a company already
-              uses for its files. Other office suites adding the same helper now
-              have a rival there. Still open: who answers for an edit the agent
-              made, and who keeps the file.
+              The subject is office software, not a new chatbot. The article&apos;s
+              fact is three file apps inside AWS Quick, each with an agent that
+              edits the file and shows its cursor. The piece does not say how
+              often that edit is right. What it shows is Amazon putting the agent
+              in the files a company already keeps, so the open question is who
+              answers for the edit and who keeps the file.
             </p>
           </section>
         </div>

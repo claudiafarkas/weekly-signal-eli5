@@ -1,7 +1,8 @@
 """Send data/letter.html to the addresses saved by the signup page.
 
 Resend sends the messages. This file reads the letter and the local signup
-list, then calls step_8_send_letter.
+list, then calls step_8_send_letter. When GAZETTE_TO is set, the letter goes
+only to those comma-separated addresses and the signup list is not read.
 """
 
 import os
@@ -36,15 +37,18 @@ def main() -> None:
     if not letter_path.exists():
         print("No letter to send. Run python scripts/print_recent_articles.py first.")
         return
-    recipients = load_signups(ROOT / "web" / ".data" / "signups.json")
+    override = os.environ.get("GAZETTE_TO", "")
+    if override.strip():
+        recipients = [address.strip() for address in override.split(",") if address.strip()]
+    else:
+        recipients = load_signups(ROOT / "web" / ".data" / "signups.json")
     if not recipients:
         print("No signups yet. The list is web/.data/signups.json.")
         return
     try:
         api_key, sender = resend_config_from_env()
     except ResendNotConfigured as error:
-        print(error)
-        return
+        sys.exit(str(error))
     sent = send_letter(
         letter_path.read_text(encoding="utf-8"),
         recipients,

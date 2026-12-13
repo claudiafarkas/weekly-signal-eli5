@@ -10,7 +10,8 @@ A Sunday letter on technology, data, and business. Python will collect the news,
 - `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the pipeline and writes `data/letter.html`. `scripts/send_gazette.py` mails that file through Resend to the local signup list. Scripts stay thin. The work they call lives in `src/`.
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
 - `web/` — the landing page, deployed later on Vercel.
-- Supabase will hold the hosted list. Render will run the weekly job. Resend will deliver the letter. None of those are connected yet.
+- `.github/workflows/weekly-gazette.yml` — runs both scripts every Sunday at 14:00 UTC and mails the letter to `GAZETTE_TO`. Used stories carry over between runs as a workflow artifact.
+- Supabase will hold the hosted list. It is not connected yet.
 
 ## Run the landing page
 

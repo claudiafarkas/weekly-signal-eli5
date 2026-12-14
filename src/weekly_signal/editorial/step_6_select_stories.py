@@ -18,10 +18,10 @@ from weekly_signal.models import Article
 MAX_STORIES = 5
 MAX_INPUT = 40
 
-# Standard gpt-5-nano rates per 1M tokens, checked 25 Nov 2026.
+# Standard gpt-6-luna rates per 1M tokens, checked 14 Dec 2026.
 # Reasoning tokens are billed as output, so the estimate allows for them.
-_INPUT_USD_PER_MILLION = 0.05
-_OUTPUT_USD_PER_MILLION = 0.40
+_INPUT_USD_PER_MILLION = 0.10
+_OUTPUT_USD_PER_MILLION = 0.50
 _OUTPUT_TOKENS_PER_STORY = 1000
 
 RULE = (
@@ -161,7 +161,7 @@ def openai_reply(prompt: str, *, story_count: int, max_usd: float | None = None)
     response = httpx.post(
         "https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {api_key}"},
-        json=_chat_body(prompt, os.environ.get("LLM_MODEL", "gpt-5-nano")),
+        json=_chat_body(prompt, os.environ.get("LLM_MODEL", "gpt-6-luna")),
         timeout=120,
     )
     if response.status_code >= 400:
@@ -198,7 +198,7 @@ def _chat_body(prompt: str, model: str) -> dict:
     explaining = prompt.startswith("TASK: explain")
     return {
         "model": model,
-        "reasoning_effort": "low" if explaining else "minimal",
+        "reasoning_effort": "low",
         "messages": [
             {"role": "system", "content": _EXPLAIN_SYSTEM if explaining else _SCORE_SYSTEM},
             {"role": "user", "content": prompt},

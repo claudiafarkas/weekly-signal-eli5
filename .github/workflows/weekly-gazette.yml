@@ -33,7 +33,7 @@ jobs:
       - name: Write the letter
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-5-nano' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-6-luna' }}
         run: python scripts/print_recent_articles.py
 
       - name: Send the letter

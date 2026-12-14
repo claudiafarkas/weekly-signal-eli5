@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -18,6 +17,9 @@ jobs:
   send:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,15 +29,6 @@ jobs:
           cache: pip
 
       - run: pip install -r requirements.txt
-
-      - name: Restore used stories from the last successful run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=$(gh run list --workflow weekly-gazette.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -n "$run_id" ]; then
-            gh run download "$run_id" --name seen-articles --dir data || echo "No saved stories yet."
-          fi
 
       - name: Write the letter
         env:
@@ -48,12 +41,5 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ vars.RESEND_FROM || 'The Cloud''s Gazette <onboarding@resend.dev>' }}
           GAZETTE_TO: ${{ secrets.GAZETTE_TO }}
+          SITE_URL: ${{ vars.SITE_URL }}
         run: python scripts/send_gazette.py
-
-      - name: Save used stories for next week
-        uses: actions/upload-artifact@v4
-        with:
-          name: seen-articles
-          path: data/seen.sqlite
-          retention-days: 90
-          if-no-files-found: ignore

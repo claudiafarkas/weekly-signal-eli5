@@ -5,8 +5,8 @@ appear again next week because each feed covers about 8 days. This step
 removes an article when its article_id is already in the local record. It
 does not download, and it does not call a model.
 
-Remembering happens after a letter page is written. Stories that were only
-scored and then left out stay eligible.
+Remembering happens after the letter is sent. Stories that were only scored
+and then left out stay eligible.
 """
 
 import sqlite3
@@ -34,12 +34,16 @@ def load_seen_ids(path: Path) -> set[str]:
 
 def remember_seen_articles(path: Path, articles: list[Article]) -> None:
     """Record article ids so a later run can skip them. Repeats are ignored."""
+    remember_seen_ids(path, [article.article_id for article in articles])
+
+
+def remember_seen_ids(path: Path, article_ids: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = _connect(path)
     try:
         connection.executemany(
             "INSERT OR IGNORE INTO seen_articles (article_id) VALUES (?)",
-            [(article.article_id,) for article in articles],
+            [(article_id,) for article_id in article_ids],
         )
         connection.commit()
     finally:

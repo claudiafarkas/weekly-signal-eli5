@@ -107,9 +107,9 @@ The strongest scores come first. Eight slots stay open for stories that scored z
 
 File: `src/weekly_signal/ingestion/step_5_skip_seen_articles.py`
 
-Takes the shortlist and the set of `article_id`s in `data/seen.sqlite`. A story already in that file is dropped. The others stay in the same order. A missing file means nothing has been recorded yet, so every candidate stays.
+Takes the shortlist and the set of `article_id`s already sent. A story already in that set is dropped. The others stay in the same order. The set comes from the Supabase `seen_articles` table when `SUPABASE_URL` is set, and from `data/seen.sqlite` otherwise. A missing file means nothing has been recorded yet, so every candidate stays.
 
-`remember_seen_articles` writes ids into that file. The print command calls it after `data/letter.html` is written, and only for the stories in that letter. A story that was scored and then left out can still be chosen next week.
+The print command writes the ids of the chosen stories to `data/letter_ids.json`. `scripts/send_gazette.py` records them only after the letter goes out, so a failed send or a preview run does not use up a story. A test send to `GAZETTE_TO` records nothing. A story that was scored and then left out can still be chosen next week.
 
 ### Step 6: `select_stories`
 
@@ -129,7 +129,9 @@ Turns the chosen stories into one HTML page. The title is The Cloud's Gazette. T
 
 File: `src/weekly_signal/delivery/step_8_send_letter.py`
 
-`scripts/send_gazette.py` reads `data/letter.html` and the addresses in `web/.data/signups.json`, then asks Resend to send one message to each address. `RESEND_API_KEY` and `RESEND_FROM` come from `.env`. An empty list sends nothing.
+`scripts/send_gazette.py` reads `data/letter.html` and asks Resend to send one message to each address. `RESEND_API_KEY` and `RESEND_FROM` come from `.env`. An empty list sends nothing.
+
+Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscribers` table (rows with no `unsubscribed_at`), then from `web/.data/signups.json`. Each Supabase subscriber's message gets a footer link to `SITE_URL/unsubscribe` and one-click `List-Unsubscribe` headers that point at `SITE_URL/api/unsubscribe`. `src/weekly_signal/delivery/supabase_store.py` does the Supabase reads and writes.
 
 ## Records
 

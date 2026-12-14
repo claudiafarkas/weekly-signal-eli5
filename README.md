@@ -10,8 +10,8 @@ A Sunday letter on technology, data, and business. Python will collect the news,
 - `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the pipeline and writes `data/letter.html`. `scripts/send_gazette.py` mails that file through Resend to the local signup list. Scripts stay thin. The work they call lives in `src/`.
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
 - `web/` — the landing page, deployed later on Vercel.
-- `.github/workflows/weekly-gazette.yml` — runs both scripts every Sunday at 14:00 UTC and mails the letter to `GAZETTE_TO`. Used stories carry over between runs as a workflow artifact.
-- Supabase will hold the hosted list. It is not connected yet.
+- `.github/workflows/weekly-gazette.yml` — runs both scripts every Sunday at 14:00 UTC. It mails `GAZETTE_TO` when that secret is set, and the Supabase subscriber list otherwise.
+- `supabase/schema.sql` — the `subscribers` and `seen_articles` tables. Paste it into the Supabase SQL editor once. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the signup page, the subscriber list, and the sent-story record all live there instead of in local files.
 
 ## Run the landing page
 
@@ -23,7 +23,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-An email submitted on this page is stored in `web/.data/signups.json` on your machine. That file is gitignored. No confirmation email is sent. When `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, the form refuses to pretend the hosted list exists until that save is built.
+Without Supabase settings, an email submitted on this page is stored in `web/.data/signups.json` on your machine. That file is gitignored. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `web/.env.local`, it goes to the `subscribers` table. No confirmation email is sent. `/unsubscribe` is where the link at the bottom of each issue lands.
 
 ## Pipeline
 

@@ -7,6 +7,7 @@ type Phase = "idle" | "submitting" | "saved" | "duplicate";
 export function SubscribeForm() {
   const [email, setEmail] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
+  const [hosted, setHosted] = useState(false);
   const [error, setError] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -24,6 +25,7 @@ export function SubscribeForm() {
         ok?: boolean;
         error?: string;
         alreadyJoined?: boolean;
+        storage?: "hosted" | "local";
       };
 
       if (!response.ok || !payload.ok) {
@@ -32,6 +34,7 @@ export function SubscribeForm() {
         return;
       }
 
+      setHosted(payload.storage === "hosted");
       setPhase(payload.alreadyJoined ? "duplicate" : "saved");
     } catch {
       setPhase("idle");
@@ -44,9 +47,13 @@ export function SubscribeForm() {
       <div className="status" role="status">
         <h2>{phase === "saved" ? "You're on the list." : "Already on the list."}</h2>
         <p className="status-copy">
-          {phase === "saved"
-            ? "This machine saved your address. A confirmation email starts once sending is connected. Nothing has been mailed yet."
-            : "This address is already stored on this machine. Nothing has been mailed."}
+          {hosted
+            ? phase === "saved"
+              ? "The next issue arrives Sunday morning."
+              : "This address already gets the Sunday letter."
+            : phase === "saved"
+              ? "This machine saved your address. A confirmation email starts once sending is connected. Nothing has been mailed yet."
+              : "This address is already stored on this machine. Nothing has been mailed."}
         </p>
         <button
           className="text-button"

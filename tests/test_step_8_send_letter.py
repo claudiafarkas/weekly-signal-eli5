@@ -64,6 +64,37 @@ def test_send_letter_posts_one_message_per_address() -> None:
     }
 
 
+def test_a_subscriber_gets_an_unsubscribe_footer_and_headers() -> None:
+    calls: list[dict] = []
+
+    class Response:
+        status_code = 200
+
+    def post(url: str, **kwargs: object) -> Response:
+        calls.append(kwargs["json"])
+        return Response()
+
+    send_letter(
+        "<html><body><p>Hello</p></body></html>",
+        ["one@example.com", "test@example.com"],
+        sender=SENDER,
+        api_key="re_test",
+        post=post,
+        unsubscribe_tokens={"one@example.com": "tok-1"},
+        site_url="https://gazette.example/",
+    )
+
+    subscriber, tester = calls
+    assert 'href="https://gazette.example/unsubscribe?token=tok-1"' in subscriber["html"]
+    assert subscriber["html"].index("Unsubscribe") < subscriber["html"].index("</body>")
+    assert subscriber["headers"] == {
+        "List-Unsubscribe": "<https://gazette.example/api/unsubscribe?token=tok-1>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+    assert "headers" not in tester
+    assert tester["html"] == "<html><body><p>Hello</p></body></html>"
+
+
 def test_an_empty_list_does_not_call_resend() -> None:
     def post(*args: object, **kwargs: object) -> object:
         raise AssertionError("resend was called")

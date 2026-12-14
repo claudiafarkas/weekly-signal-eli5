@@ -1,5 +1,6 @@
 import { normalizeEmail } from "@/lib/email";
 import { saveLocalSignup } from "@/lib/signups";
+import { saveHostedSignup, supabaseConfig } from "@/lib/supabase";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -25,17 +26,12 @@ export async function POST(request: Request) {
     );
   }
 
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return Response.json(
-      {
-        ok: false,
-        error: "The hosted list is configured, and saving to it is not built yet.",
-      },
-      { status: 501 },
-    );
-  }
-
+  const config = supabaseConfig();
   try {
+    if (config) {
+      const result = await saveHostedSignup(config, email);
+      return Response.json({ ok: true, storage: "hosted", ...result });
+    }
     const result = await saveLocalSignup(email);
     return Response.json({ ok: true, storage: "local", ...result });
   } catch {

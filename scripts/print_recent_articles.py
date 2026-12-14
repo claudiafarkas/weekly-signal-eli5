@@ -2,10 +2,13 @@
 
 Step 1 reads the publisher list. Step 2 downloads one feed. Step 3 keeps
 stories from the last 8 days. Step 4 ranks those stories and caps the list.
-Step 5 drops any story already recorded in data/seen.sqlite. Step 6 asks the
-model for three scores and the explanations. Step 7 writes the HTML letter, then records those stories so the next run skips them.
+Step 5 drops any story already sent, as recorded in Supabase when it is
+configured and in data/seen.sqlite otherwise. Step 6 asks the model for three
+scores and the explanations. Step 7 writes the HTML letter and the ids of its
+stories. send_gazette.py records those ids after the letter goes out.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -25,8 +28,11 @@ from weekly_signal.editorial.step_6_select_stories import (  # noqa: E402
 )
 from weekly_signal.ingestion.step_5_skip_seen_articles import (  # noqa: E402
     load_seen_ids,
-    remember_seen_articles,
     skip_seen_articles,
+)
+from weekly_signal.delivery.supabase_store import (  # noqa: E402
+    load_hosted_seen_ids,
+    supabase_from_env,
 )
 
 
@@ -50,7 +56,8 @@ def main() -> None:
             articles.extend(download_source_content(source))
     kept = keep_recent_articles(articles)
     candidates = rank_candidates(kept)
-    seen_ids = load_seen_ids(ROOT / "data" / "seen.sqlite")
+    db = supabase_from_env()
+    seen_ids = load_hosted_seen_ids(db) if db else load_seen_ids(ROOT / "data" / "seen.sqlite")
     fresh = skip_seen_articles(candidates, seen_ids)
     print(f"downloaded {len(articles)}")
     print(f"kept {len(kept)}")
@@ -76,15 +83,20 @@ def main() -> None:
     print(format_selection_trace(selection))
     letter = render_letter(selection)
     letter_path = ROOT / "data" / "letter.html"
+    ids_path = ROOT / "data" / "letter_ids.json"
     if letter is None:
+        letter_path.unlink(missing_ok=True)
+        ids_path.unlink(missing_ok=True)
         print("No letter written.")
         return
     letter_path.parent.mkdir(parents=True, exist_ok=True)
     letter_path.write_text(letter, encoding="utf-8")
-    seen_path = ROOT / "data" / "seen.sqlite"
-    remember_seen_articles(seen_path, selection.chosen)
+    ids_path.write_text(
+        json.dumps([article.article_id for article in selection.chosen]),
+        encoding="utf-8",
+    )
     print(f"letter {letter_path}")
-    print(f"remembered {len(selection.chosen)}")
+    print(f"stories {len(selection.chosen)}")
 
 
 if __name__ == "__main__":

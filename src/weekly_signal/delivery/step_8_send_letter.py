@@ -1,14 +1,15 @@
 """Send the finished letter through Resend.
 
-The letter file and the signup list stay on this machine. Resend only receives
-the messages this step asks it to send. A missing letter or an empty list
-sends nothing.
+Resend only receives the messages this step asks it to send. A missing letter
+or an empty list sends nothing.
 """
 
 import json
 import os
 import re
+from html import escape
 from pathlib import Path
+from urllib.parse import urlencode
 
 import httpx
 
@@ -62,25 +63,41 @@ def send_letter(
     sender: str,
     api_key: str,
     post: object | None = None,
+    unsubscribe_tokens: dict[str, str] | None = None,
+    site_url: str = "",
 ) -> list[str]:
-    """Send one HTML message to each address. Returns the addresses Resend accepted."""
+    """Send one HTML message to each address. Returns the addresses Resend accepted.
+
+    A recipient with an unsubscribe token gets a footer link and one-click
+    List-Unsubscribe headers that point at site_url.
+    """
     if not html.strip() or not recipients:
         return []
     request = post or httpx.post
+    site = site_url.rstrip("/")
     sent: list[str] = []
     for recipient in recipients:
+        message: dict[str, object] = {
+            "from": sender,
+            "to": [recipient],
+            "subject": SUBJECT,
+            "html": html,
+        }
+        token = (unsubscribe_tokens or {}).get(recipient)
+        if token and site:
+            query = urlencode({"token": token})
+            message["html"] = _with_footer(html, f"{site}/unsubscribe?{query}")
+            message["headers"] = {
+                "List-Unsubscribe": f"<{site}/api/unsubscribe?{query}>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }
         response = request(
             _RESEND_URL,
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
             },
-            json={
-                "from": sender,
-                "to": [recipient],
-                "subject": SUBJECT,
-                "html": html,
-            },
+            json=message,
             timeout=30,
         )
         status = getattr(response, "status_code", 200)
@@ -88,6 +105,20 @@ def send_letter(
             raise RuntimeError(_resend_error(response))
         sent.append(recipient)
     return sent
+
+
+def _with_footer(html: str, unsubscribe_url: str) -> str:
+    footer = (
+        '<p style="margin:3rem auto 2rem;max-width:40rem;padding:0 1.25rem;'
+        'color:#5c6b7a;font-size:0.85rem;text-align:center;">'
+        "You get this because you signed up for The Cloud's Gazette. "
+        f'<a href="{escape(unsubscribe_url, quote=True)}" style="color:inherit;">Unsubscribe</a>'
+        "</p>"
+    )
+    marker = html.rfind("</body>")
+    if marker == -1:
+        return html + footer
+    return html[:marker] + footer + "\n" + html[marker:]
 
 
 def _resend_error(response: object) -> str:

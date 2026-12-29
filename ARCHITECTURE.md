@@ -24,7 +24,7 @@ step_3_kept_articles           the same articles, minus old and repeated ones
 step_4_rank_candidates         at most 40 stories for the model
         │
         ▼
-step_5_skip_seen_articles      drop ids already stored in data/seen.sqlite
+step_5_skip_seen_articles      drop ids already stored in seen_articles
         │
         ▼
 step_6_select_stories          model scores, Python keeps up to five stories
@@ -141,6 +141,51 @@ Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscr
 
 **Article** is one story from a feed: `article_id`, `source_id`, `publisher`, `title`, `url`, `published_at`, `description`, `content_excerpt`.
 
+## Hosted tables
+
+`supabase/schema.sql` is the full schema. Row level security is on, with no policies. The service-role key is the only key that can read or write. A later `owner_id` column can be added to these tables without changing the keys below. The Sunday job still uses `subscribers` and `seen_articles` only. `src/weekly_signal/delivery/supabase_store.py` can already read and write the new tables. The pipeline does not write them yet.
+
+**subscribers** is one signup: `email`, `unsubscribe_token`, `created_at`, `unsubscribed_at`.
+
+**seen_articles** is one mailed story id: `article_id`, `sent_at`. This is enough to skip a repeat. It does not store the story.
+
+**articles** is one story, keyed by the same `article_id` as `seen_articles`:
+
+| Column | Meaning |
+| --- | --- |
+| `article_id` | First 16 hex characters of the SHA-256 of the normalized URL |
+| `source_id`, `publisher`, `title`, `url` | Who published the story, and where it lives |
+| `published_at`, `description`, `content_excerpt` | Feed date and feed text. Article pages are not fetched |
+| `importance`, `relevance`, `learning` | Model scores from 1 to 5, empty until a run fills them |
+| `verdict`, `reason` | `keep`, `drop`, or `cut`, and why |
+| `big_picture`, `eli5`, `what_it_means` | The explanations printed in the letter |
+| `first_seen_at`, `updated_at` | When the row was first stored, and last changed |
+
+**pipeline_runs** is one attempt:
+
+| Column | Meaning |
+| --- | --- |
+| `id` | Run id |
+| `started_at`, `finished_at` | When the attempt opened and closed |
+| `trigger` | `schedule`, `manual`, or `local` |
+| `status` | `running`, `succeeded`, or `failed` |
+| `downloaded_count`, `kept_count`, `candidate_count`, `skipped_seen_count`, `scored_count`, `chosen_count`, `sent_count` | Counts from that attempt, empty until filled |
+| `error_text` | Failure text, if the attempt failed |
+| `mail_sent` | Whether mail went out |
+
+A run can be described as a row with `started_at`, `trigger`, and `status` even before every count is filled.
+
+**newsletter_editions** is one issue:
+
+| Column | Meaning |
+| --- | --- |
+| `id` | Edition id |
+| `pipeline_run_id` | The run that produced it, when known |
+| `html` | The HTML of that issue |
+| `article_ids` | The article ids in that issue |
+| `sent_at` | When mail went out, empty until then |
+| `created_at` | When the row was stored |
+
 ## Checks
 
 `pytest` stays offline.
@@ -152,5 +197,8 @@ Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscr
 | `tests/test_step_3_kept_articles.py` | Old stories, undated stories, and repeated ids are dropped |
 | `tests/test_step_4_rank_candidates.py` | Higher topic scores come first, the list stops at 40, and a zero-score slice stays |
 | `tests/test_step_5_skip_seen_articles.py` | A recorded id is dropped, a missing file skips nothing, and saving the same id twice keeps one row |
-| `tests/test_step_6_select_stories.py` | The score bar, the 12-story cap, an empty selection, and the cost stop |
+| `tests/test_step_6_select_stories.py` | The score bar, the 40-story model cap, an empty selection, and the cost stop |
 | `tests/test_step_7_render_letter.py` | The Gazette page includes the story text, and an empty selection writes nothing |
+| `tests/test_step_8_send_letter.py` | Signups load once, and Resend is asked to send one message per address |
+| `tests/test_supabase_store.py` | Subscriber and seen-id reads still work, and the article, run, and edition helpers send the expected requests |
+| `tests/test_schema.py` | The schema keeps `subscribers` and `seen_articles`, and the Phase 1 migration only adds the new tables |

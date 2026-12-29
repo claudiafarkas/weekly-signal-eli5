@@ -1,12 +1,14 @@
-"""Read the hosted signup list and the used-story record from Supabase.
+"""Read and write the hosted tables defined in supabase/schema.sql.
 
-Both tables are defined in supabase/schema.sql. Only the service-role key can
-read them. When SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing, the
-scripts fall back to the files on this machine.
+Only the service-role key can read or write them. When SUPABASE_URL or
+SUPABASE_SERVICE_ROLE_KEY is missing, the scripts fall back to the files on
+this machine. The Sunday job still uses the subscriber and seen-id helpers.
+The article, run, and edition helpers are ready for a later write-on-run.
 """
 
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import httpx
 
@@ -68,12 +70,122 @@ def remember_hosted_seen_ids(db: Supabase, article_ids: list[str], *, post: obje
     _raise_for_status(response)
 
 
+def save_articles(db: Supabase, articles: list[dict], *, post: object | None = None) -> None:
+    """Insert or update stories by article_id. Empty scores stay empty."""
+    if not articles:
+        return
+    now = _now()
+    rows = []
+    for article in articles:
+        row = dict(article)
+        row.setdefault("updated_at", now)
+        rows.append(row)
+    _post(
+        db,
+        "articles",
+        rows,
+        post=post,
+        prefer="resolution=merge-duplicates,return=minimal",
+    )
+
+
+def load_article(db: Supabase, article_id: str, *, get: object | None = None) -> dict | None:
+    rows = _select_all(
+        db,
+        f"articles?article_id=eq.{article_id}&select=*",
+        get=get,
+    )
+    return rows[0] if rows else None
+
+
+def start_pipeline_run(db: Supabase, trigger: str, *, post: object | None = None) -> dict:
+    """Open a run row. Counts and mail_sent can be filled when the run ends."""
+    rows = _post(
+        db,
+        "pipeline_runs",
+        {"trigger": trigger, "status": "running", "mail_sent": False},
+        post=post,
+        prefer="return=representation",
+    )
+    return rows[0]
+
+
+def finish_pipeline_run(
+    db: Supabase,
+    run_id: str,
+    *,
+    status: str,
+    mail_sent: bool,
+    error_text: str | None = None,
+    counts: dict | None = None,
+    patch: object | None = None,
+) -> dict:
+    """Close a run row with success or failure."""
+    body: dict = {
+        "status": status,
+        "mail_sent": mail_sent,
+        "finished_at": _now(),
+        "error_text": error_text,
+    }
+    if counts:
+        body.update(counts)
+    rows = _patch(
+        db,
+        f"pipeline_runs?id=eq.{run_id}",
+        body,
+        patch=patch,
+    )
+    return rows[0]
+
+
+def load_pipeline_run(db: Supabase, run_id: str, *, get: object | None = None) -> dict | None:
+    rows = _select_all(db, f"pipeline_runs?id=eq.{run_id}&select=*", get=get)
+    return rows[0] if rows else None
+
+
+def save_newsletter_edition(
+    db: Supabase,
+    *,
+    html: str,
+    article_ids: list[str],
+    pipeline_run_id: str | None = None,
+    sent_at: str | None = None,
+    post: object | None = None,
+) -> dict:
+    """Store the HTML of one issue and the article ids it carried."""
+    row: dict = {"html": html, "article_ids": article_ids}
+    if pipeline_run_id:
+        row["pipeline_run_id"] = pipeline_run_id
+    if sent_at:
+        row["sent_at"] = sent_at
+    rows = _post(
+        db,
+        "newsletter_editions",
+        row,
+        post=post,
+        prefer="return=representation",
+    )
+    return rows[0]
+
+
+def load_newsletter_edition(
+    db: Supabase, edition_id: str, *, get: object | None = None
+) -> dict | None:
+    rows = _select_all(
+        db,
+        f"newsletter_editions?id=eq.{edition_id}&select=*",
+        get=get,
+    )
+    return rows[0] if rows else None
+
+
 def _select_all(db: Supabase, query: str, *, get: object | None) -> list[dict]:
     request = get or httpx.get
     rows: list[dict] = []
     while True:
+        joiner = "&" if "?" in query else "?"
         response = request(
-            f"{db.url}/rest/v1/{query}&limit={_PAGE}&offset={len(rows)}",
+            f"{db.url}/rest/v1/{query}{joiner}limit={_PAGE}&offset={len(rows)}",
             headers=db.headers(),
             timeout=30,
         )
@@ -82,6 +194,51 @@ def _select_all(db: Supabase, query: str, *, get: object | None) -> list[dict]:
         rows.extend(page)
         if len(page) < _PAGE:
             return rows
+
+
+def _post(
+    db: Supabase,
+    table: str,
+    payload: dict | list,
+    *,
+    post: object | None,
+    prefer: str,
+) -> list[dict]:
+    request = post or httpx.post
+    response = request(
+        f"{db.url}/rest/v1/{table}",
+        headers=db.headers(
+            Prefer=prefer,
+            **{"Content-Type": "application/json"},
+        ),
+        json=payload,
+        timeout=30,
+    )
+    _raise_for_status(response)
+    if "return=representation" not in prefer:
+        return []
+    body = response.json()
+    return body if isinstance(body, list) else [body]
+
+
+def _patch(db: Supabase, query: str, payload: dict, *, patch: object | None) -> list[dict]:
+    request = patch or httpx.patch
+    response = request(
+        f"{db.url}/rest/v1/{query}",
+        headers=db.headers(
+            Prefer="return=representation",
+            **{"Content-Type": "application/json"},
+        ),
+        json=payload,
+        timeout=30,
+    )
+    _raise_for_status(response)
+    body = response.json()
+    return body if isinstance(body, list) else [body]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _raise_for_status(response: object) -> None:

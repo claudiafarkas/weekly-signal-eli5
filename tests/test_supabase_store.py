@@ -1,14 +1,18 @@
 import pytest
 
+import httpx
+
 from weekly_signal.delivery.supabase_store import (
     Supabase,
     Subscriber,
+    SupabaseUnreachable,
     finish_pipeline_run,
     load_article,
     load_hosted_seen_ids,
     load_newsletter_edition,
     load_pipeline_run,
     load_subscribers,
+    mark_newsletter_edition_sent,
     remember_hosted_seen_ids,
     save_articles,
     save_newsletter_edition,
@@ -245,3 +249,37 @@ def test_load_newsletter_edition_reads_one_id() -> None:
 
     row = load_newsletter_edition(DB, "22222222-2222-2222-2222-222222222222", get=get)
     assert row["html"] == "<p>Gazette</p>"
+
+
+def test_mark_newsletter_edition_sent_stamps_sent_at() -> None:
+    calls: list[dict] = []
+
+    def patch(url: str, **kwargs: object) -> Response:
+        calls.append({"url": url, **kwargs})
+        return Response(
+            [
+                {
+                    "id": "22222222-2222-2222-2222-222222222222",
+                    "sent_at": "2026-12-29T14:00:00+00:00",
+                }
+            ]
+        )
+
+    row = mark_newsletter_edition_sent(
+        DB,
+        "22222222-2222-2222-2222-222222222222",
+        sent_at="2026-12-29T14:00:00+00:00",
+        patch=patch,
+    )
+
+    assert "newsletter_editions?id=eq.22222222-2222-2222-2222-222222222222" in calls[0]["url"]
+    assert calls[0]["json"] == {"sent_at": "2026-12-29T14:00:00+00:00"}
+    assert row["sent_at"] == "2026-12-29T14:00:00+00:00"
+
+
+def test_a_dns_miss_says_the_supabase_host_does_not_resolve() -> None:
+    def get(url: str, **kwargs: object) -> Response:
+        raise httpx.ConnectError("[Errno -2] Name or service not known")
+
+    with pytest.raises(SupabaseUnreachable, match="does not resolve or is unreachable"):
+        load_hosted_seen_ids(DB, get=get)

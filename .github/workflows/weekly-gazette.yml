@@ -30,6 +30,31 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Check Supabase host
+        run: |
+          python - <<'PY'
+          import os
+          import socket
+          import sys
+          from urllib.parse import urlparse
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          if not url:
+              sys.exit("SUPABASE_URL is missing.")
+          host = urlparse(url).hostname
+          if not host:
+              sys.exit("SUPABASE_URL has no host.")
+          try:
+              socket.getaddrinfo(host, 443)
+          except OSError as error:
+              sys.exit(
+                  f"Supabase host does not resolve ({host}): {error}. "
+                  "A paused Free-plan project can make the host NXDOMAIN. "
+                  "Open the weeklysignal dashboard to wake it, then rerun."
+              )
+          print(f"Supabase host resolves: {host}")
+          PY
+
       - name: Write the letter
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -39,7 +64,7 @@ jobs:
       - name: Send the letter
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          RESEND_FROM: ${{ vars.RESEND_FROM || 'The Cloud''s Gazette <onboarding@resend.dev>' }}
+          RESEND_FROM: ${{ vars.RESEND_FROM }}
           GAZETTE_TO: ${{ secrets.GAZETTE_TO }}
           SITE_URL: ${{ vars.SITE_URL }}
         run: python scripts/send_gazette.py

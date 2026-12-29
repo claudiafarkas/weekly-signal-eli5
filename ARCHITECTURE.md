@@ -6,7 +6,7 @@ This page describes the pipeline as the files work today. A run reads the publis
 
 ## Run
 
-`scripts/print_recent_articles.py` is the command for this stage. It calls seven library functions, in order. The file names start with the step number. They wait to be called. They do not call each other, and they are not scripts.
+`scripts/print_recent_articles.py` is the write command. It calls `write_letter_job`, which runs the first seven library functions in order, then stores the attempt. `scripts/send_gazette.py` calls `send_gazette_job`, which runs step 8 and closes the run. The file names start with the step number. They wait to be called. They do not call each other, and they are not scripts.
 
 ```text
 config/sources.yaml
@@ -107,9 +107,9 @@ The strongest scores come first. Eight slots stay open for stories that scored z
 
 File: `src/weekly_signal/ingestion/step_5_skip_seen_articles.py`
 
-Takes the shortlist and the set of `article_id`s already sent. A story already in that set is dropped. The others stay in the same order. The set comes from the Supabase `seen_articles` table when `SUPABASE_URL` is set, and from `data/seen.sqlite` otherwise. A missing file means nothing has been recorded yet, so every candidate stays.
+Takes the shortlist and the set of `article_id`s already sent. A story already in that set is dropped. The others stay in the same order. The set comes from the Supabase `seen_articles` table when `SUPABASE_URL` is set, and from `data/seen.sqlite` otherwise. A missing file means nothing has been recorded yet, so every candidate stays. If the hosted read fails because the Supabase host does not resolve, the write job stops with that reason and closes the run as failed when a run row was already opened.
 
-The print command writes the ids of the chosen stories to `data/letter_ids.json`. `scripts/send_gazette.py` records them only after the letter goes out, so a failed send or a preview run does not use up a story. A test send to `GAZETTE_TO` records nothing. A story that was scored and then left out can still be chosen next week.
+The print command writes the ids of the chosen stories to `data/letter_ids.json`. `scripts/send_gazette.py` records them only after a real subscriber send, so a failed send or a preview run does not use up a story. A test send to `GAZETTE_TO` records no seen ids. A story that was scored and then left out can still be chosen next week.
 
 ### Step 6: `select_stories`
 
@@ -129,9 +129,15 @@ Turns the chosen stories into one HTML page. The title is The Cloud's Gazette. T
 
 File: `src/weekly_signal/delivery/step_8_send_letter.py`
 
-`scripts/send_gazette.py` reads `data/letter.html` and asks Resend to send one message to each address. `RESEND_API_KEY` and `RESEND_FROM` come from `.env`. An empty list sends nothing.
+`scripts/send_gazette.py` reads `data/letter.html` and asks Resend to send one message to each address. `RESEND_API_KEY` and `RESEND_FROM` come from `.env`. An empty list sends nothing. A subscriber send is refused when `RESEND_FROM` is still the sandbox address `onboarding@resend.dev`, because that address can mail only the Resend account inbox. A `GAZETTE_TO` test send may still use the sandbox address.
 
-Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscribers` table (rows with no `unsubscribed_at`), then from `web/.data/signups.json`. Each Supabase subscriber's message gets a footer link to `SITE_URL/unsubscribe` and one-click `List-Unsubscribe` headers that point at `SITE_URL/api/unsubscribe`. `src/weekly_signal/delivery/supabase_store.py` does the Supabase reads and writes.
+Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscribers` table (rows with no `unsubscribed_at`), then from `web/.data/signups.json`. Each Supabase subscriber's message gets a footer link to `SITE_URL/unsubscribe` and one-click `List-Unsubscribe` headers that point at `SITE_URL/api/unsubscribe`. `src/weekly_signal/delivery/supabase_store.py` does the Supabase reads and writes. After mail goes out, the send job stamps `newsletter_editions.sent_at` and closes the run. Seen ids are written only when the send was not a `GAZETTE_TO` test.
+
+## Run notebook
+
+When Supabase is configured, `write_letter_job` opens a `pipeline_runs` row at the start with `status` `running` and `trigger` `schedule`, `manual`, or `local`. It writes discovered articles after the feeds are downloaded, then upserts scores and explanations after step 6. When a letter is rendered, it inserts a `newsletter_editions` row with `sent_at` empty and leaves `data/run.json` so the send job can close the same run. If no story clears the bar, the write job closes the run as succeeded with `mail_sent` false and writes no edition.
+
+A crash in either job closes the open run as failed and does not write seen ids. The send job records seen ids only after every subscriber recipient is accepted.
 
 ## Records
 
@@ -143,7 +149,7 @@ Recipients come from `GAZETTE_TO` when it is set, then from the Supabase `subscr
 
 ## Hosted tables
 
-`supabase/schema.sql` is the full schema. Row level security is on, with no policies. The service-role key is the only key that can read or write. A later `owner_id` column can be added to these tables without changing the keys below. The Sunday job still uses `subscribers` and `seen_articles` only. `src/weekly_signal/delivery/supabase_store.py` can already read and write the new tables. The pipeline does not write them yet.
+`supabase/schema.sql` is the full schema. Row level security is on, with no policies. The service-role key is the only key that can read or write. A later `owner_id` column can be added to these tables without changing the keys below. The Sunday job reads `subscribers` and `seen_articles`, and writes `articles`, `pipeline_runs`, and `newsletter_editions`. `src/weekly_signal/delivery/supabase_store.py` does those reads and writes.
 
 **subscribers** is one signup: `email`, `unsubscribe_token`, `created_at`, `unsubscribed_at`.
 
@@ -200,5 +206,7 @@ A run can be described as a row with `started_at`, `trigger`, and `status` even 
 | `tests/test_step_6_select_stories.py` | The score bar, the 40-story model cap, an empty selection, and the cost stop |
 | `tests/test_step_7_render_letter.py` | The Gazette page includes the story text, and an empty selection writes nothing |
 | `tests/test_step_8_send_letter.py` | Signups load once, and Resend is asked to send one message per address |
-| `tests/test_supabase_store.py` | Subscriber and seen-id reads still work, and the article, run, and edition helpers send the expected requests |
+| `tests/test_supabase_store.py` | Subscriber and seen-id reads still work, the article, run, and edition helpers send the expected requests, and a DNS miss names the Supabase host |
 | `tests/test_schema.py` | The schema keeps `subscribers` and `seen_articles`, and the Phase 1 migration only adds the new tables |
+| `tests/test_pipeline_memory.py` | Trigger names, article rows, run state, and the sandbox from-address rule |
+| `tests/test_pipeline_jobs.py` | A written letter saves articles and an edition, a failed run does not mark stories as sent, and a `GAZETTE_TO` send records no seen ids |

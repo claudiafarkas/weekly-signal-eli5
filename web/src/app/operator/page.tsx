@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -41,6 +42,9 @@ export default async function OperatorPage() {
       <p className="promise">
         Later pages will sit in this shell. For now the desk can start a run and
         read the stored status.
+      </p>
+      <p className="desk-copy">
+        <Link href="/operator/lineage">Stored lineage</Link>
       </p>
       <RunDesk />
       <form action={leaveDesk}>

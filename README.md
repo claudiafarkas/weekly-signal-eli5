@@ -12,8 +12,9 @@ A Sunday letter on technology, data, and business. Python collects the news, cho
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
 - `web/` — the landing page, deployed on Vercel.
 - `.github/workflows/weekly-gazette.yml` — runs both scripts every Sunday at 14:00 UTC. It first checks that the Supabase host resolves. It mails `GAZETTE_TO` when that secret is set, and the Supabase subscriber list otherwise. `RESEND_FROM` must be a GitHub Actions variable. The sandbox address `onboarding@resend.dev` is refused for a subscriber send.
-- `supabase/schema.sql` — the hosted tables. Paste it into the Supabase SQL editor once. Safe to run again. `subscribers` holds the signup list. `seen_articles` holds ids already mailed. `articles` holds each story, keyed by the existing `article_id`. `pipeline_runs` holds one row per attempt. `newsletter_editions` holds the HTML of an issue and the article ids in it. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the signup page, the subscriber list, the sent-story record, and the Sunday notebook all live there instead of in local files.
+- `supabase/schema.sql` — the hosted tables. Paste it into the Supabase SQL editor once. Safe to run again. `subscribers` holds the signup list. `seen_articles` holds ids already mailed. `articles` holds each story, keyed by the existing `article_id`. `pipeline_runs` holds one row per attempt. `newsletter_editions` holds the HTML of an issue and the article ids in it. `content_items` and `content_relationships` store lineage only when both ends already exist. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the signup page, the subscriber list, the sent-story record, and the Sunday notebook all live there instead of in local files.
 - `supabase/migrations/20261229_phase1_memory.sql` — the additive migration that creates `articles`, `pipeline_runs`, and `newsletter_editions` on a project that already has `subscribers` and `seen_articles`.
+- `supabase/migrations/20261229_phase4_lineage.sql` — the additive migration that creates `content_items` and `content_relationships`, then records stored edition lineage.
 
 ## Run the landing page
 

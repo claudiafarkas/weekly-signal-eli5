@@ -149,7 +149,7 @@ A crash in either job closes the open run as failed and does not write seen ids.
 
 ## Hosted tables
 
-`supabase/schema.sql` is the full schema. Row level security is on, with no policies. The service-role key is the only key that can read or write. A later `owner_id` column can be added to these tables without changing the keys below. The Sunday job reads `subscribers` and `seen_articles`, and writes `articles`, `pipeline_runs`, and `newsletter_editions`. `src/weekly_signal/delivery/supabase_store.py` does those reads and writes.
+`supabase/schema.sql` is the full schema. Row level security is on, with no policies. The service-role key is the only key that can read or write. A later `owner_id` column can be added to these tables without changing the keys below. The Sunday job reads `subscribers` and `seen_articles`, and writes `articles`, `pipeline_runs`, and `newsletter_editions`. A trigger then records lineage in `content_items` and `content_relationships`. `src/weekly_signal/delivery/supabase_store.py` does those reads and writes.
 
 **subscribers** is one signup: `email`, `unsubscribe_token`, `created_at`, `unsubscribed_at`.
 
@@ -192,6 +192,18 @@ A run can be described as a row with `started_at`, `trigger`, and `status` even 
 | `sent_at` | When mail went out, empty until then |
 | `created_at` | When the row was stored |
 
+**content_items** is one stored object that can sit on a lineage link. Today `kind` is `article`, `pipeline_run`, or `newsletter_edition`. `source_key` is that object's existing id. A row is refused when the source object is missing.
+
+**content_relationships** is one stored link:
+
+| Column | Meaning |
+| --- | --- |
+| `from_item_id`, `to_item_id` | The two `content_items` ends. Both must still exist |
+| `relation` | `produced` when a pipeline run produced an edition. `included` when an article was included in an edition |
+| `created_at` | When the link was stored |
+
+A trigger on `newsletter_editions` records those links from `pipeline_run_id` and `article_ids`. A missing article is skipped. Briefs, drafts, and social pieces are not stored yet, so they do not appear. The operator page `/operator/lineage` reads these rows and stays empty when none exist.
+
 ## Checks
 
 `pytest` stays offline.
@@ -208,5 +220,6 @@ A run can be described as a row with `started_at`, `trigger`, and `status` even 
 | `tests/test_step_8_send_letter.py` | Signups load once, and Resend is asked to send one message per address |
 | `tests/test_supabase_store.py` | Subscriber and seen-id reads still work, the article, run, and edition helpers send the expected requests, and a DNS miss names the Supabase host |
 | `tests/test_schema.py` | The schema keeps `subscribers` and `seen_articles`, and the Phase 1 migration only adds the new tables |
+| `tests/test_lineage.py` | A relationship is refused without both ends, and the Phase 4 migration only adds lineage tables |
 | `tests/test_pipeline_memory.py` | Trigger names, article rows, run state, and the sandbox from-address rule |
 | `tests/test_pipeline_jobs.py` | A written letter saves articles and an edition, a failed run does not mark stories as sent, and a `GAZETTE_TO` send records no seen ids |

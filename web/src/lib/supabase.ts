@@ -123,6 +123,161 @@ export async function latestSentEdition(config: Config): Promise<NewsletterEditi
   return rows[0] ?? null;
 }
 
+export type ContentItemRow = {
+  id: string;
+  kind: "article" | "pipeline_run" | "newsletter_edition";
+  source_key: string;
+  created_at: string;
+};
+
+export type ContentRelationshipRow = {
+  id: string;
+  from_item_id: string;
+  to_item_id: string;
+  relation: "produced" | "included";
+  created_at: string;
+};
+
+export type EditionLineageRow = {
+  id: string;
+  pipeline_run_id: string | null;
+  article_ids: string[];
+  sent_at: string | null;
+  created_at: string;
+};
+
+export type PipelineRunLineageRow = {
+  id: string;
+  started_at: string;
+  status: PipelineRunRow["status"];
+  trigger: PipelineRunRow["trigger"];
+};
+
+export async function listContentItems(config: Config): Promise<ContentItemRow[]> {
+  return (await rest(
+    config,
+    "content_items?select=id,kind,source_key,created_at&order=created_at.asc",
+    { method: "GET" },
+  )) as ContentItemRow[];
+}
+
+export async function listContentRelationships(config: Config): Promise<ContentRelationshipRow[]> {
+  return (await rest(
+    config,
+    "content_relationships?select=id,from_item_id,to_item_id,relation,created_at&order=created_at.asc",
+    { method: "GET" },
+  )) as ContentRelationshipRow[];
+}
+
+export async function contentItemBySource(
+  config: Config,
+  kind: ContentItemRow["kind"],
+  sourceKey: string,
+): Promise<ContentItemRow | null> {
+  const rows = (await rest(
+    config,
+    `content_items?kind=eq.${encodeURIComponent(kind)}&source_key=eq.${encodeURIComponent(sourceKey)}&select=id,kind,source_key,created_at&limit=1`,
+    { method: "GET" },
+  )) as ContentItemRow[];
+  return rows[0] ?? null;
+}
+
+export async function insertContentItem(
+  config: Config,
+  kind: ContentItemRow["kind"],
+  sourceKey: string,
+): Promise<ContentItemRow> {
+  const rows = (await rest(config, "content_items?select=id,kind,source_key,created_at", {
+    method: "POST",
+    body: { kind, source_key: sourceKey },
+    prefer: "return=representation",
+  })) as ContentItemRow[];
+  if (!rows[0]) {
+    throw new Error("The content item could not be stored.");
+  }
+  return rows[0];
+}
+
+export async function insertContentRelationship(
+  config: Config,
+  fromItemId: string,
+  toItemId: string,
+  relation: ContentRelationshipRow["relation"],
+): Promise<ContentRelationshipRow> {
+  const rows = (await rest(
+    config,
+    "content_relationships?select=id,from_item_id,to_item_id,relation,created_at",
+    {
+      method: "POST",
+      body: { from_item_id: fromItemId, to_item_id: toItemId, relation },
+      prefer: "return=representation",
+    },
+  )) as ContentRelationshipRow[];
+  if (!rows[0]) {
+    throw new Error("The relationship could not be stored.");
+  }
+  return rows[0];
+}
+
+export async function articleExists(config: Config, articleId: string): Promise<boolean> {
+  if (!/^[0-9a-f]{16}$/.test(articleId)) {
+    return false;
+  }
+  const rows = await rest(
+    config,
+    `articles?article_id=eq.${articleId}&select=article_id&limit=1`,
+    { method: "GET" },
+  );
+  return rows.length > 0;
+}
+
+export async function pipelineRunExists(config: Config, runId: string): Promise<boolean> {
+  if (!UUID.test(runId)) {
+    return false;
+  }
+  const rows = await rest(config, `pipeline_runs?id=eq.${runId}&select=id&limit=1`, { method: "GET" });
+  return rows.length > 0;
+}
+
+export async function newsletterEditionExists(config: Config, editionId: string): Promise<boolean> {
+  if (!UUID.test(editionId)) {
+    return false;
+  }
+  const rows = await rest(
+    config,
+    `newsletter_editions?id=eq.${editionId}&select=id&limit=1`,
+    { method: "GET" },
+  );
+  return rows.length > 0;
+}
+
+export async function editionsByIds(config: Config, ids: string[]): Promise<EditionLineageRow[]> {
+  const unique = [...new Set(ids.filter((id) => UUID.test(id)))];
+  if (unique.length === 0) {
+    return [];
+  }
+  return (await rest(
+    config,
+    `newsletter_editions?id=in.(${unique.join(",")})&select=id,pipeline_run_id,article_ids,sent_at,created_at`,
+    { method: "GET" },
+  )) as EditionLineageRow[];
+}
+
+export async function pipelineRunsByIds(
+  config: Config,
+  ids: string[],
+): Promise<PipelineRunLineageRow[]> {
+  const unique = [...new Set(ids.filter((id) => UUID.test(id)))];
+  if (unique.length === 0) {
+    return [];
+  }
+  return (await rest(
+    config,
+    `pipeline_runs?id=in.(${unique.join(",")})&select=id,started_at,status,trigger`,
+    { method: "GET" },
+  )) as PipelineRunLineageRow[];
+}
+
 export async function articlesByIds(config: Config, ids: string[]): Promise<ArticleRow[]> {
   if (ids.length === 0) {
     return [];

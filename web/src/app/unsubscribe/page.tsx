@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { supabaseConfig, unsubscribe } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: "Unsubscribe · The Cloud's Gazette",
+  title: "Unsubscribe",
   robots: { index: false },
 };
 
@@ -25,7 +24,7 @@ export default async function UnsubscribePage({
   const { token, done, missing } = await searchParams;
 
   return (
-    <main className="note">
+    <main className="page narrow">
       <p className="kicker">Unsubscribe</p>
       {done ? (
         <>
@@ -47,9 +46,6 @@ export default async function UnsubscribePage({
           </form>
         </>
       )}
-      <p>
-        <Link href="/">Back to the letter</Link>
-      </p>
     </main>
   );
 }

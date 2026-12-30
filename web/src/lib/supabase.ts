@@ -1,9 +1,48 @@
 // Server-only. The service-role key bypasses row level security, so it must
 // never reach the browser or carry a NEXT_PUBLIC_ prefix.
 
-type Config = { url: string; key: string };
+export type Config = { url: string; key: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type PipelineRunRow = {
+  id: string;
+  started_at: string;
+  finished_at: string | null;
+  trigger: "schedule" | "manual" | "local";
+  status: "running" | "succeeded" | "failed";
+  downloaded_count: number | null;
+  kept_count: number | null;
+  candidate_count: number | null;
+  skipped_seen_count: number | null;
+  scored_count: number | null;
+  chosen_count: number | null;
+  sent_count: number | null;
+  error_text: string | null;
+  mail_sent: boolean;
+};
+
+export type NewsletterEditionRow = {
+  id: string;
+  pipeline_run_id: string | null;
+  html: string;
+  article_ids: string[];
+  sent_at: string | null;
+  created_at: string;
+};
+
+export type ArticleRow = {
+  article_id: string;
+  source_id: string;
+  publisher: string;
+  title: string;
+  url: string;
+  published_at: string | null;
+  description: string | null;
+  big_picture: string | null;
+  eli5: string | null;
+  what_it_means: string | null;
+};
 
 export function supabaseConfig(): Config | null {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
@@ -64,4 +103,39 @@ export async function unsubscribe(config: Config, token: string): Promise<boolea
     prefer: "return=representation",
   });
   return rows.length > 0;
+}
+
+export async function latestPipelineRun(config: Config): Promise<PipelineRunRow | null> {
+  const rows = (await rest(
+    config,
+    "pipeline_runs?select=id,started_at,finished_at,trigger,status,downloaded_count,kept_count,candidate_count,skipped_seen_count,scored_count,chosen_count,sent_count,error_text,mail_sent&order=started_at.desc&limit=1",
+    { method: "GET" },
+  )) as PipelineRunRow[];
+  return rows[0] ?? null;
+}
+
+export async function latestSentEdition(config: Config): Promise<NewsletterEditionRow | null> {
+  const rows = (await rest(
+    config,
+    "newsletter_editions?sent_at=not.is.null&select=id,pipeline_run_id,html,article_ids,sent_at,created_at&order=sent_at.desc&limit=1",
+    { method: "GET" },
+  )) as NewsletterEditionRow[];
+  return rows[0] ?? null;
+}
+
+export async function articlesByIds(config: Config, ids: string[]): Promise<ArticleRow[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const unique = [...new Set(ids.filter((id) => /^[0-9a-f]{16}$/.test(id)))];
+  if (unique.length === 0) {
+    return [];
+  }
+  const rows = (await rest(
+    config,
+    `articles?article_id=in.(${unique.join(",")})&select=article_id,source_id,publisher,title,url,published_at,description,big_picture,eli5,what_it_means`,
+    { method: "GET" },
+  )) as ArticleRow[];
+  const byId = new Map(rows.map((row) => [row.article_id, row]));
+  return ids.map((id) => byId.get(id)).filter((row): row is ArticleRow => Boolean(row));
 }

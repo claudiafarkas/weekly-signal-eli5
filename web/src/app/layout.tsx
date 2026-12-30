@@ -1,5 +1,9 @@
 import { Newsreader, Source_Sans_3 } from "next/font/google";
 import type { Metadata } from "next";
+
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+
 import "./globals.css";
 
 const serif = Newsreader({
@@ -18,7 +22,10 @@ const sans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "The Cloud's Gazette",
+  title: {
+    default: "The Weekly Signal",
+    template: "%s · The Weekly Signal",
+  },
   description:
     "The Weekly Signal. A Sunday letter on technology, data, and business, explained clearly.",
 };
@@ -30,7 +37,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
-      <body>{children}</body>
+      <body>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

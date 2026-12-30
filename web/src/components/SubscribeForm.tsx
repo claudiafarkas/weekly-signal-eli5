@@ -94,9 +94,7 @@ export function SubscribeForm() {
           {error}
         </p>
       ) : (
-        <p className="fine-print">
-          Free. Issue 002 lands next Sunday. Unsubscribe any time.
-        </p>
+        <p className="fine-print">Free. Unsubscribe any time.</p>
       )}
     </form>
   );

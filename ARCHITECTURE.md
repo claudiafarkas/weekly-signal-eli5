@@ -192,17 +192,19 @@ A run can be described as a row with `started_at`, `trigger`, and `status` even 
 | `sent_at` | When mail went out, empty until then |
 | `created_at` | When the row was stored |
 
-**content_items** is one stored object that can sit on a lineage link. Today `kind` is `article`, `pipeline_run`, or `newsletter_edition`. `source_key` is that object's existing id. A row is refused when the source object is missing.
+**studio_objects** is one brief, concept, or draft. `source_article_id` must already exist in `articles`. `platform` is a category: TikTok, X, Medium, Pinterest, GitHub, or newsletter. Nothing in this table is published.
+
+**content_items** is one stored object that can sit on a lineage link. `kind` is `article`, `pipeline_run`, `newsletter_edition`, `brief`, `concept`, or `draft`. `source_key` is that object's existing id. A row is refused when the source object is missing.
 
 **content_relationships** is one stored link:
 
 | Column | Meaning |
 | --- | --- |
 | `from_item_id`, `to_item_id` | The two `content_items` ends. Both must still exist |
-| `relation` | `produced` when a pipeline run produced an edition. `included` when an article was included in an edition |
+| `relation` | `produced` when a pipeline run produced an edition. `included` when an article was included in an edition. `derived` when a studio object was stored from an article or parent piece |
 | `created_at` | When the link was stored |
 
-A trigger on `newsletter_editions` records those links from `pipeline_run_id` and `article_ids`. A missing article is skipped. Briefs, drafts, and social pieces are not stored yet, so they do not appear. The operator page `/operator/lineage` reads these rows and stays empty when none exist.
+A trigger on `newsletter_editions` records those links from `pipeline_run_id` and `article_ids`. A trigger on `studio_objects` records a `derived` link only when the source article, and any parent studio object, already exist. A missing article is skipped. The operator pages `/operator`, `/operator/research`, `/operator/studio`, `/operator/archive`, and `/operator/lineage` read stored rows. A failed read says so. An empty table stays empty. `/operator/graph` redirects to `/operator/lineage?view=graph`. Studio brainstorming retrieves stored articles on the server and keeps `LLM_API_KEY` off the browser.
 
 ## Checks
 
@@ -221,5 +223,6 @@ A trigger on `newsletter_editions` records those links from `pipeline_run_id` an
 | `tests/test_supabase_store.py` | Subscriber and seen-id reads still work, the article, run, and edition helpers send the expected requests, and a DNS miss names the Supabase host |
 | `tests/test_schema.py` | The schema keeps `subscribers` and `seen_articles`, and the Phase 1 migration only adds the new tables |
 | `tests/test_lineage.py` | A relationship is refused without both ends, and the Phase 4 migration only adds lineage tables |
+| `tests/test_studio.py` | A studio object is refused without a stored source article, and the Phase 5 migration only adds studio storage |
 | `tests/test_pipeline_memory.py` | Trigger names, article rows, run state, and the sandbox from-address rule |
 | `tests/test_pipeline_jobs.py` | A written letter saves articles and an edition, a failed run does not mark stories as sent, and a `GAZETTE_TO` send records no seen ids |

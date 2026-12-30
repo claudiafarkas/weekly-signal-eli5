@@ -1,6 +1,9 @@
 // Server-only operator gate. One shared secret, one signed cookie.
 // Full accounts stay later. The secret never reaches the browser.
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
 export const OPERATOR_COOKIE = "ws_operator";
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
 
@@ -60,6 +63,20 @@ export function operatorCookieOptions() {
     path: "/",
     maxAge: SESSION_SECONDS,
   };
+}
+
+export async function operatorPageAllowed(): Promise<boolean> {
+  const secrets = operatorSecrets();
+  const jar = await cookies();
+  return secrets
+    ? operatorCookieIsValid(jar.get(OPERATOR_COOKIE)?.value, secrets.session)
+    : false;
+}
+
+export async function requireOperatorPage(): Promise<void> {
+  if (!(await operatorPageAllowed())) {
+    redirect("/operator/login");
+  }
 }
 
 const encoder = new TextEncoder();

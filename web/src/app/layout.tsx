@@ -1,23 +1,15 @@
-import { Newsreader, Source_Sans_3 } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
+import { SiteSidebar } from "@/components/SiteSidebar";
 
 import "./globals.css";
 
-const serif = Newsreader({
+const sans = Inter({
   subsets: ["latin"],
   display: "swap",
-  style: ["normal", "italic"],
-  weight: ["400", "500", "600"],
-  variable: "--font-serif",
-});
-
-const sans = Source_Sans_3({
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
 });
 
@@ -36,11 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en" className={sans.variable}>
       <body>
-        <SiteHeader />
-        {children}
-        <SiteFooter />
+        <div className="app-shell">
+          <SiteSidebar />
+          <div className="app-main">
+            {children}
+            <SiteFooter />
+          </div>
+        </div>
       </body>
     </html>
   );

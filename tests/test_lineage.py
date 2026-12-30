@@ -67,16 +67,14 @@ def test_schema_stores_lineage_only_when_both_ends_exist() -> None:
 
     assert "create table if not exists public.content_items" in sql
     assert "create table if not exists public.content_relationships" in sql
-    assert "kind in ('article', 'pipeline_run', 'newsletter_edition')" in sql
-    assert "relation in ('produced', 'included')" in sql
+    assert "kind in ('article', 'pipeline_run', 'newsletter_edition', 'brief', 'concept', 'draft')" in sql
+    assert "relation in ('produced', 'included', 'derived')" in sql
     assert "relationship requires both ends to exist" in sql
     assert "content item source does not exist" in sql
     assert "alter table public.content_items enable row level security;" in sql
     assert "alter table public.content_relationships enable row level security;" in sql
     assert "grant select, insert, update on public.content_items to service_role;" in sql
     assert "grant select, insert, update on public.content_relationships to service_role;" in sql
-    assert "brief" not in sql
-    assert "tiktok" not in sql.lower()
     assert "drop table" not in sql.lower()
 
 

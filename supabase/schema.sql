@@ -3,9 +3,9 @@
 -- cannot read or write these tables. The service-role key bypasses it.
 --
 -- Existing tables stay as they are. The articles, pipeline_runs,
--- newsletter_editions, content_items, and content_relationships tables are
--- additive. A later owner_id column can be added to any of them without
--- changing these keys.
+-- newsletter_editions, content_items, content_relationships, and
+-- studio_objects tables are additive. A later owner_id column can be added
+-- to any of them without changing these keys.
 
 create table if not exists public.subscribers (
   email text primary key check (email = lower(email)),
@@ -93,20 +93,38 @@ grant select, insert, update on public.articles to service_role;
 grant select, insert, update on public.pipeline_runs to service_role;
 grant select, insert, update on public.newsletter_editions to service_role;
 
--- Lineage nodes. A row is stored only when the matching article, run, or
--- edition already exists. Later kinds can be added to the check without
--- rewriting these keys.
+-- Briefs, concepts, and drafts. A row is stored only when the source article
+-- already exists. Platforms are categories. Nothing here is published.
+create table if not exists public.studio_objects (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null
+    check (kind in ('brief', 'concept', 'draft')),
+  platform text not null
+    check (platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter')),
+  source_article_id text not null references public.articles (article_id),
+  parent_id uuid references public.studio_objects (id),
+  title text not null,
+  body text,
+  status text not null default 'draft'
+    check (status in ('draft', 'review', 'approved')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Lineage nodes. A row is stored only when the matching article, run,
+-- edition, or studio object already exists. Later kinds can be added to the
+-- check without rewriting these keys.
 create table if not exists public.content_items (
   id uuid primary key default gen_random_uuid(),
   kind text not null
-    check (kind in ('article', 'pipeline_run', 'newsletter_edition')),
+    check (kind in ('article', 'pipeline_run', 'newsletter_edition', 'brief', 'concept', 'draft')),
   source_key text not null,
   created_at timestamptz not null default now(),
   unique (kind, source_key),
   check (
     (kind = 'article' and source_key ~ '^[0-9a-f]{16}$')
     or (
-      kind in ('pipeline_run', 'newsletter_edition')
+      kind in ('pipeline_run', 'newsletter_edition', 'brief', 'concept', 'draft')
       and source_key ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     )
   )
@@ -114,12 +132,13 @@ create table if not exists public.content_items (
 
 -- One stored link. produced: a pipeline run produced a newsletter edition.
 -- included: an article was included in a newsletter edition.
+-- derived: a studio object was stored from an article or parent piece.
 create table if not exists public.content_relationships (
   id uuid primary key default gen_random_uuid(),
   from_item_id uuid not null references public.content_items (id),
   to_item_id uuid not null references public.content_items (id),
   relation text not null
-    check (relation in ('produced', 'included')),
+    check (relation in ('produced', 'included', 'derived')),
   created_at timestamptz not null default now(),
   unique (from_item_id, to_item_id, relation),
   check (from_item_id <> to_item_id)
@@ -150,6 +169,15 @@ begin
     end if;
     return exists (
       select 1 from public.newsletter_editions where id = source_key::uuid
+    );
+  end if;
+  if kind in ('brief', 'concept', 'draft') then
+    if source_key !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      return false;
+    end if;
+    return exists (
+      select 1 from public.studio_objects
+      where id = source_key::uuid and studio_objects.kind = content_source_exists.kind
     );
   end if;
   return false;
@@ -282,19 +310,75 @@ create trigger content_relationships_both_ends
 before insert or update of from_item_id, to_item_id on public.content_relationships
 for each row execute procedure public.enforce_relationship_both_ends();
 
+create or replace function public.record_studio_lineage(studio public.studio_objects)
+returns void
+language plpgsql
+as $$
+declare
+  studio_item uuid;
+  article_item uuid;
+  parent_item uuid;
+  parent_kind text;
+begin
+  studio_item := public.ensure_content_item(studio.kind, studio.id::text);
+  if studio_item is null then
+    return;
+  end if;
+
+  article_item := public.ensure_content_item('article', studio.source_article_id);
+  if article_item is not null then
+    insert into public.content_relationships (from_item_id, to_item_id, relation)
+    values (article_item, studio_item, 'derived')
+    on conflict (from_item_id, to_item_id, relation) do nothing;
+  end if;
+
+  if studio.parent_id is not null then
+    select kind into parent_kind
+    from public.studio_objects
+    where id = studio.parent_id;
+    if parent_kind is not null then
+      parent_item := public.ensure_content_item(parent_kind, studio.parent_id::text);
+      if parent_item is not null then
+        insert into public.content_relationships (from_item_id, to_item_id, relation)
+        values (parent_item, studio_item, 'derived')
+        on conflict (from_item_id, to_item_id, relation) do nothing;
+      end if;
+    end if;
+  end if;
+end;
+$$;
+
+create or replace function public.record_studio_lineage_trigger()
+returns trigger
+language plpgsql
+as $$
+begin
+  perform public.record_studio_lineage(new);
+  return new;
+end;
+$$;
+
 drop trigger if exists newsletter_editions_record_lineage on public.newsletter_editions;
 create trigger newsletter_editions_record_lineage
 after insert or update of pipeline_run_id, article_ids on public.newsletter_editions
 for each row execute procedure public.record_edition_lineage_trigger();
 
+drop trigger if exists studio_objects_record_lineage on public.studio_objects;
+create trigger studio_objects_record_lineage
+after insert or update of kind, source_article_id, parent_id on public.studio_objects
+for each row execute procedure public.record_studio_lineage_trigger();
+
+alter table public.studio_objects enable row level security;
 alter table public.content_items enable row level security;
 alter table public.content_relationships enable row level security;
 
+grant select, insert, update on public.studio_objects to service_role;
 grant select, insert, update on public.content_items to service_role;
 grant select, insert, update on public.content_relationships to service_role;
 grant execute on function public.content_source_exists(text, text) to service_role;
 grant execute on function public.ensure_content_item(text, text) to service_role;
 grant execute on function public.record_edition_lineage(public.newsletter_editions) to service_role;
+grant execute on function public.record_studio_lineage(public.studio_objects) to service_role;
 
 select public.record_edition_lineage(edition)
 from public.newsletter_editions as edition;

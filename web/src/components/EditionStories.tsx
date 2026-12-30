@@ -1,16 +1,29 @@
-import { formatLongDate, paragraphs, type ArchivedEdition } from "@/lib/editions";
+import { formatLocalDateTime, formatLongDate, paragraphs, type ArchivedEdition } from "@/lib/editions";
 
-export function EditionStories({ archive }: { archive: ArchivedEdition }) {
+export function EditionStories({
+  archive,
+  kicker = "Latest sent letter",
+  variant = "desk",
+}: {
+  archive: ArchivedEdition;
+  kicker?: string;
+  variant?: "letter" | "desk";
+}) {
   const { edition, stories } = archive;
   const count = stories.length;
   const storyWord = count === 1 ? "story" : "stories";
+  const letter = variant === "letter";
+  const stamp = letter ? formatLongDate : formatLocalDateTime;
 
   return (
-    <section className="edition" aria-labelledby="edition-heading">
-      <p className="kicker">Latest sent letter</p>
+    <section
+      className={letter ? "edition letter-edition" : "edition"}
+      aria-labelledby="edition-heading"
+    >
+      <p className="kicker">{kicker}</p>
       <h2 id="edition-heading">The Cloud&apos;s Gazette</h2>
       <p className="edition-meta">
-        {formatLongDate(edition.sent_at)}
+        {stamp(edition.sent_at ?? edition.created_at)}
         {count > 0 ? ` · ${count} ${storyWord}` : ""}
       </p>
 
@@ -20,10 +33,10 @@ export function EditionStories({ archive }: { archive: ArchivedEdition }) {
         </p>
       ) : (
         stories.map((story) => (
-          <article className="story" key={story.article_id}>
+          <article className={letter ? "story letter-story" : "story"} key={story.article_id}>
             <p className="dateline">
               <span>
-                {formatLongDate(story.published_at)} · {story.publisher}
+                {stamp(story.published_at)} · {story.publisher}
               </span>
               <a href={story.url}>Read the original</a>
             </p>

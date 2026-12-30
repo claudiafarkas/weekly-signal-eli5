@@ -10,11 +10,13 @@ A Sunday letter on technology, data, and business. Python collects the news, cho
 - `src/weekly_signal/pipeline_jobs.py` — the write job and the send job. The write job opens a `pipeline_runs` row, stores discovered articles, and saves the rendered edition. The send job closes that run.
 - `scripts/print_source_info.py` — prints the publisher list. `scripts/print_recent_articles.py` runs the write job and writes `data/letter.html`. `scripts/send_gazette.py` mails that file through Resend. Scripts stay thin. The work they call lives in `src/`.
 - `config/sources.yaml` — the publisher list. Add or remove a source here.
-- `web/` — the landing page, deployed on Vercel.
+- `web/` — the public letter and the operator desk, deployed on Vercel. Public routes are `/`, `/about`, `/privacy`, and `/unsubscribe`. Signup lives on the letter page. `/subscribe` redirects there. Operator routes stay behind the gate: `/operator`, `/operator/research`, `/operator/studio`, `/operator/archive`, and `/operator/lineage`. `/operator/graph` redirects to `/operator/lineage?view=graph`.
 - `.github/workflows/weekly-gazette.yml` — runs both scripts every Sunday at 14:00 UTC. It first checks that the Supabase host resolves. It mails `GAZETTE_TO` when that secret is set, and the Supabase subscriber list otherwise. `RESEND_FROM` must be a GitHub Actions variable. The sandbox address `onboarding@resend.dev` is refused for a subscriber send.
-- `supabase/schema.sql` — the hosted tables. Paste it into the Supabase SQL editor once. Safe to run again. `subscribers` holds the signup list. `seen_articles` holds ids already mailed. `articles` holds each story, keyed by the existing `article_id`. `pipeline_runs` holds one row per attempt. `newsletter_editions` holds the HTML of an issue and the article ids in it. `content_items` and `content_relationships` store lineage only when both ends already exist. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the signup page, the subscriber list, the sent-story record, and the Sunday notebook all live there instead of in local files.
+- `supabase/schema.sql` — the hosted tables. Paste it into the Supabase SQL editor once. Safe to run again. `subscribers` holds the signup list. `seen_articles` holds ids already mailed. `articles` holds each story, keyed by the existing `article_id`. `pipeline_runs` holds one row per attempt. `newsletter_editions` holds the HTML of an issue and the article ids in it. `content_items` and `content_relationships` store lineage only when both ends already exist. `studio_objects` holds briefs, concepts, and drafts tied to a stored article. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the signup page, the subscriber list, the sent-story record, the Sunday notebook, and the operator desk all live there instead of in local files.
 - `supabase/migrations/20261229_phase1_memory.sql` — the additive migration that creates `articles`, `pipeline_runs`, and `newsletter_editions` on a project that already has `subscribers` and `seen_articles`.
 - `supabase/migrations/20261229_phase4_lineage.sql` — the additive migration that creates `content_items` and `content_relationships`, then records stored edition lineage.
+- `supabase/migrations/20261229_phase5_studio.sql` — the additive migration that creates `studio_objects` and lets lineage record briefs, concepts, and drafts.
+- `supabase/migrations/20261229_studio_approved.sql` — the additive migration that lets a stored studio piece be marked approved. Approved never publishes.
 
 ## Run the landing page
 
@@ -24,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). The operator desk is at `/operator`. Research, Content Studio, the edition archive, and stored lineage sit in that same shell. Lineage has a table view and a graph view. Studio brainstorming needs `LLM_API_KEY` in `web/.env.local`. The key stays on the server.
 
 Without Supabase settings, an email submitted on this page is stored in `web/.data/signups.json` on your machine. That file is gitignored. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `web/.env.local`, it goes to the `subscribers` table. No confirmation email is sent. `/unsubscribe` is where the link at the bottom of each issue lands.
 

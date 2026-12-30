@@ -44,6 +44,42 @@ export type ArticleRow = {
   what_it_means: string | null;
 };
 
+export type ResearchArticleRow = ArticleRow & {
+  importance: number | null;
+  relevance: number | null;
+  learning: number | null;
+  verdict: "keep" | "drop" | "cut" | null;
+  reason: string | null;
+  content_excerpt: string | null;
+  first_seen_at: string;
+  updated_at: string;
+};
+
+export type EditionListRow = {
+  id: string;
+  pipeline_run_id: string | null;
+  article_ids: string[];
+  sent_at: string | null;
+  created_at: string;
+};
+
+export type StudioKind = "brief" | "concept" | "draft";
+export type StudioPlatform = "tiktok" | "x" | "medium" | "pinterest" | "github" | "newsletter";
+export type StudioStatus = "draft" | "review" | "approved";
+
+export type StudioObjectRow = {
+  id: string;
+  kind: StudioKind;
+  platform: StudioPlatform;
+  source_article_id: string;
+  parent_id: string | null;
+  title: string;
+  body: string | null;
+  status: StudioStatus;
+  created_at: string;
+  updated_at: string;
+};
+
 export function supabaseConfig(): Config | null {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -125,7 +161,7 @@ export async function latestSentEdition(config: Config): Promise<NewsletterEditi
 
 export type ContentItemRow = {
   id: string;
-  kind: "article" | "pipeline_run" | "newsletter_edition";
+  kind: "article" | "pipeline_run" | "newsletter_edition" | "brief" | "concept" | "draft";
   source_key: string;
   created_at: string;
 };
@@ -134,7 +170,7 @@ export type ContentRelationshipRow = {
   id: string;
   from_item_id: string;
   to_item_id: string;
-  relation: "produced" | "included";
+  relation: "produced" | "included" | "derived";
   created_at: string;
 };
 
@@ -151,6 +187,8 @@ export type PipelineRunLineageRow = {
   started_at: string;
   status: PipelineRunRow["status"];
   trigger: PipelineRunRow["trigger"];
+  sent_count: number | null;
+  mail_sent: boolean;
 };
 
 export async function listContentItems(config: Config): Promise<ContentItemRow[]> {
@@ -273,7 +311,7 @@ export async function pipelineRunsByIds(
   }
   return (await rest(
     config,
-    `pipeline_runs?id=in.(${unique.join(",")})&select=id,started_at,status,trigger`,
+    `pipeline_runs?id=in.(${unique.join(",")})&select=id,started_at,status,trigger,sent_count,mail_sent`,
     { method: "GET" },
   )) as PipelineRunLineageRow[];
 }
@@ -293,4 +331,114 @@ export async function articlesByIds(config: Config, ids: string[]): Promise<Arti
   )) as ArticleRow[];
   const byId = new Map(rows.map((row) => [row.article_id, row]));
   return ids.map((id) => byId.get(id)).filter((row): row is ArticleRow => Boolean(row));
+}
+
+const RESEARCH_SELECT =
+  "article_id,source_id,publisher,title,url,published_at,description,content_excerpt,importance,relevance,learning,verdict,reason,big_picture,eli5,what_it_means,first_seen_at,updated_at";
+
+export async function listResearchArticles(config: Config): Promise<ResearchArticleRow[]> {
+  return (await rest(
+    config,
+    `articles?select=${RESEARCH_SELECT}&order=published_at.desc.nullslast,first_seen_at.desc&limit=200`,
+    { method: "GET" },
+  )) as ResearchArticleRow[];
+}
+
+export async function researchArticleById(
+  config: Config,
+  articleId: string,
+): Promise<ResearchArticleRow | null> {
+  if (!/^[0-9a-f]{16}$/.test(articleId)) {
+    return null;
+  }
+  const rows = (await rest(
+    config,
+    `articles?article_id=eq.${articleId}&select=${RESEARCH_SELECT}&limit=1`,
+    { method: "GET" },
+  )) as ResearchArticleRow[];
+  return rows[0] ?? null;
+}
+
+export async function listEditions(config: Config): Promise<EditionListRow[]> {
+  return (await rest(
+    config,
+    "newsletter_editions?select=id,pipeline_run_id,article_ids,sent_at,created_at&order=created_at.desc",
+    { method: "GET" },
+  )) as EditionListRow[];
+}
+
+export async function editionById(config: Config, editionId: string): Promise<NewsletterEditionRow | null> {
+  if (!UUID.test(editionId)) {
+    return null;
+  }
+  const rows = (await rest(
+    config,
+    `newsletter_editions?id=eq.${editionId}&select=id,pipeline_run_id,html,article_ids,sent_at,created_at&limit=1`,
+    { method: "GET" },
+  )) as NewsletterEditionRow[];
+  return rows[0] ?? null;
+}
+
+export async function latestEdition(config: Config): Promise<EditionListRow | null> {
+  const rows = (await rest(
+    config,
+    "newsletter_editions?select=id,pipeline_run_id,article_ids,sent_at,created_at&order=created_at.desc&limit=1",
+    { method: "GET" },
+  )) as EditionListRow[];
+  return rows[0] ?? null;
+}
+
+export async function listStudioObjects(config: Config): Promise<StudioObjectRow[]> {
+  return (await rest(
+    config,
+    "studio_objects?select=id,kind,platform,source_article_id,parent_id,title,body,status,created_at,updated_at&order=created_at.desc",
+    { method: "GET" },
+  )) as StudioObjectRow[];
+}
+
+export async function studioObjectsByIds(config: Config, ids: string[]): Promise<StudioObjectRow[]> {
+  const unique = [...new Set(ids.filter((id) => UUID.test(id)))];
+  if (unique.length === 0) {
+    return [];
+  }
+  return (await rest(
+    config,
+    `studio_objects?id=in.(${unique.join(",")})&select=id,kind,platform,source_article_id,parent_id,title,body,status,created_at,updated_at`,
+    { method: "GET" },
+  )) as StudioObjectRow[];
+}
+
+export async function studioObjectExists(config: Config, objectId: string): Promise<boolean> {
+  if (!UUID.test(objectId)) {
+    return false;
+  }
+  const rows = await rest(config, `studio_objects?id=eq.${objectId}&select=id&limit=1`, { method: "GET" });
+  return rows.length > 0;
+}
+
+export async function insertStudioObject(
+  config: Config,
+  row: {
+    kind: StudioKind;
+    platform: StudioPlatform;
+    source_article_id: string;
+    parent_id: string | null;
+    title: string;
+    body: string | null;
+    status: StudioStatus;
+  },
+): Promise<StudioObjectRow> {
+  const rows = (await rest(
+    config,
+    "studio_objects?select=id,kind,platform,source_article_id,parent_id,title,body,status,created_at,updated_at",
+    {
+      method: "POST",
+      body: row,
+      prefer: "return=representation",
+    },
+  )) as StudioObjectRow[];
+  if (!rows[0]) {
+    throw new Error("The studio object could not be stored.");
+  }
+  return rows[0];
 }

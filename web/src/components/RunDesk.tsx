@@ -110,9 +110,9 @@ export function RunDesk() {
             </div>
           ) : null}
         </dl>
-      ) : (
+      ) : status ? (
         <p className="desk-copy">No pipeline run is stored yet.</p>
-      )}
+      ) : null}
       {error ? (
         <p className="form-error" role="alert">
           {error}

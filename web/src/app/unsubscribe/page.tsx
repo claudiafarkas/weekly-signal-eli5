@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { PageIntro } from "@/components/PageIntro";
 import { supabaseConfig, unsubscribe } from "@/lib/supabase";
 
 export const metadata: Metadata = {
@@ -24,28 +25,34 @@ export default async function UnsubscribePage({
   const { token, done, missing } = await searchParams;
 
   return (
-    <main className="page narrow">
-      <p className="kicker">Unsubscribe</p>
-      {done ? (
-        <>
-          <h1>You&apos;re off the list.</h1>
-          <p>No more Sunday letters will be sent to this address.</p>
-        </>
-      ) : missing || !token ? (
-        <>
-          <h1>That link didn&apos;t work.</h1>
-          <p>Use the unsubscribe link at the bottom of any issue.</p>
-        </>
-      ) : (
-        <>
-          <h1>Leave the list?</h1>
-          <p>You&apos;ll stop getting The Cloud&apos;s Gazette.</p>
-          <form action={leaveList} className="fields">
-            <input type="hidden" name="token" value={token} />
-            <button type="submit">Unsubscribe</button>
-          </form>
-        </>
-      )}
+    <main className="page">
+      <PageIntro
+        kicker="Unsubscribe"
+        title="Leave the list"
+        blurb="Use this page to stop the Sunday letter. The link at the bottom of an issue opens the right address."
+      />
+      <section className="gate-card">
+        {done ? (
+          <>
+            <h2>You&apos;re off the list.</h2>
+            <p>No more Sunday letters will be sent to this address.</p>
+          </>
+        ) : missing || !token ? (
+          <>
+            <h2>That link didn&apos;t work.</h2>
+            <p>Use the unsubscribe link at the bottom of any issue.</p>
+          </>
+        ) : (
+          <>
+            <h2>Leave the list?</h2>
+            <p>You&apos;ll stop getting The Cloud&apos;s Gazette.</p>
+            <form action={leaveList} className="fields">
+              <input type="hidden" name="token" value={token} />
+              <button type="submit">Unsubscribe</button>
+            </form>
+          </>
+        )}
+      </section>
     </main>
   );
 }

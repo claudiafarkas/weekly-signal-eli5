@@ -44,8 +44,10 @@ def test_schema_adds_memory_tables_with_rls_and_service_role_grants() -> None:
     assert "create table if not exists public.users" not in sql
     assert "create table if not exists public.content_items" in sql
     assert "create table if not exists public.content_relationships" in sql
+    assert "create table if not exists public.studio_objects" in sql
     assert "alter table public.content_items enable row level security;" in sql
     assert "alter table public.content_relationships enable row level security;" in sql
+    assert "alter table public.studio_objects enable row level security;" in sql
 
 
 def test_phase1_migration_is_additive() -> None:

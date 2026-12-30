@@ -141,6 +141,15 @@ export async function unsubscribe(config: Config, token: string): Promise<boolea
   return rows.length > 0;
 }
 
+export async function countActiveSubscribers(config: Config): Promise<number> {
+  const rows = (await rest(
+    config,
+    "subscribers?unsubscribed_at=is.null&select=email",
+    { method: "GET" },
+  )) as { email: string }[];
+  return rows.length;
+}
+
 export async function latestPipelineRun(config: Config): Promise<PipelineRunRow | null> {
   const rows = (await rest(
     config,
@@ -414,6 +423,64 @@ export async function studioObjectExists(config: Config, objectId: string): Prom
   }
   const rows = await rest(config, `studio_objects?id=eq.${objectId}&select=id&limit=1`, { method: "GET" });
   return rows.length > 0;
+}
+
+export async function updateStudioObject(
+  config: Config,
+  objectId: string,
+  row: {
+    platform: StudioPlatform;
+    title: string;
+    body: string | null;
+    status: StudioStatus;
+    updated_at: string;
+  },
+): Promise<StudioObjectRow> {
+  if (!UUID.test(objectId)) {
+    throw new Error("The studio object could not be stored.");
+  }
+  const rows = (await rest(
+    config,
+    `studio_objects?id=eq.${objectId}&select=id,kind,platform,source_article_id,parent_id,title,body,status,created_at,updated_at`,
+    {
+      method: "PATCH",
+      body: row,
+      prefer: "return=representation",
+    },
+  )) as StudioObjectRow[];
+  if (!rows[0]) {
+    throw new Error("The studio object could not be stored.");
+  }
+  return rows[0];
+}
+
+export async function studioObjectHasChildren(config: Config, objectId: string): Promise<boolean> {
+  if (!UUID.test(objectId)) {
+    return false;
+  }
+  const rows = await rest(
+    config,
+    `studio_objects?parent_id=eq.${objectId}&select=id&limit=1`,
+    { method: "GET" },
+  );
+  return rows.length > 0;
+}
+
+export async function deleteStudioObject(config: Config, objectId: string): Promise<void> {
+  if (!UUID.test(objectId)) {
+    throw new Error("The studio object could not be deleted.");
+  }
+  const rows = (await rest(
+    config,
+    `studio_objects?id=eq.${objectId}&select=id`,
+    {
+      method: "DELETE",
+      prefer: "return=representation",
+    },
+  )) as { id: string }[];
+  if (!rows[0]) {
+    throw new Error("The studio object could not be deleted.");
+  }
 }
 
 export async function insertStudioObject(

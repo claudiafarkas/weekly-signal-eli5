@@ -15,6 +15,12 @@ APPROVED = (
     / "migrations"
     / "20261229_studio_approved.sql"
 )
+DELETE_GRANT = (
+    Path(__file__).resolve().parents[1]
+    / "supabase"
+    / "migrations"
+    / "20261230_studio_delete.sql"
+)
 
 
 class StudioStore:
@@ -56,7 +62,7 @@ def test_schema_stores_studio_objects_only_from_real_articles() -> None:
     assert "platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter')" in sql
     assert "source_article_id text not null references public.articles (article_id)" in sql
     assert "alter table public.studio_objects enable row level security;" in sql
-    assert "grant select, insert, update on public.studio_objects to service_role;" in sql
+    assert "grant select, insert, update, delete on public.studio_objects to service_role;" in sql
     assert "record_studio_lineage" in sql
     assert "drop table" not in sql.lower()
     assert "auto-publish" not in sql.lower()
@@ -83,4 +89,12 @@ def test_approved_status_migration_is_additive() -> None:
     assert "studio_objects_status_check" in sql
     assert "status in ('draft', 'review', 'approved')" in sql
     assert "drop table" not in sql.lower()
+    assert "delete from" not in sql.lower()
+
+
+def test_studio_delete_migration_only_grants_delete() -> None:
+    sql = DELETE_GRANT.read_text(encoding="utf-8")
+
+    assert "grant delete on public.studio_objects to service_role;" in sql
+    assert "drop table public" not in sql.lower()
     assert "delete from" not in sql.lower()

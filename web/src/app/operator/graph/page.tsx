@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 
 export default async function GraphRedirectPage() {
   await requireOperatorPage();
-  redirect("/operator/lineage?view=graph");
+  redirect("/operator/letters?view=graph");
 }

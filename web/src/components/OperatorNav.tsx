@@ -7,8 +7,7 @@ const links = [
   { href: "/operator", label: "Dashboard" },
   { href: "/operator/research", label: "Research" },
   { href: "/operator/studio", label: "Studio" },
-  { href: "/operator/archive", label: "Archive" },
-  { href: "/operator/lineage", label: "Lineage" },
+  { href: "/operator/letters", label: "Letters" },
 ];
 
 export function OperatorNav() {

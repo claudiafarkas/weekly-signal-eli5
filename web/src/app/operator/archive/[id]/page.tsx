@@ -1,58 +1,15 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 
-import { DeskState } from "@/components/DeskState";
-import { EditionStories } from "@/components/EditionStories";
-import { PageIntro } from "@/components/PageIntro";
-import { loadStoredEdition } from "@/lib/editions";
 import { requireOperatorPage } from "@/lib/operator";
-
-export const metadata: Metadata = {
-  title: "Stored edition",
-  robots: { index: false },
-};
 
 export const dynamic = "force-dynamic";
 
-export default async function StoredEditionPage({
+export default async function ArchiveEditionRedirectPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   await requireOperatorPage();
   const { id } = await params;
-  const stored = await loadStoredEdition(id);
-
-  return (
-    <main className="page page-wide">
-      <PageIntro
-        kicker="Operator"
-        title="Stored edition"
-        blurb="Use this page to read one saved newsletter edition. If that row is missing, the archive stays empty."
-      />
-      <p className="desk-copy">
-        <Link className="quiet-link" href="/operator/archive">
-          Back to the archive
-        </Link>
-      </p>
-
-      {stored.state === "ready" ? (
-        <EditionStories
-          archive={stored.archive}
-          kicker={stored.archive.edition.sent_at ? "Sent letter" : "Stored letter"}
-        />
-      ) : (
-        <DeskState
-          kicker="Archive"
-          title={stored.state === "empty" ? "That edition is not stored." : "The archive could not be read."}
-          detail={
-            stored.state === "empty"
-              ? "Only editions that were actually saved can be opened."
-              : stored.reason
-          }
-          nextStep="Return to the archive and open a stored edition from that list."
-        />
-      )}
-    </main>
-  );
+  redirect(`/operator/letters/${id}`);
 }

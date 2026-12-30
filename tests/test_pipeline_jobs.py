@@ -247,6 +247,30 @@ def test_a_failed_send_does_not_mark_stories_as_sent(
     assert calls["finished"][0]["mail_sent"] is False
 
 
+def test_send_loads_the_latest_stored_edition_when_no_letter_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = _wire_send(monkeypatch, tmp_path)
+    (tmp_path / "data" / "letter.html").unlink()
+    (tmp_path / "data" / "letter_ids.json").unlink()
+    (tmp_path / "data" / "run.json").unlink()
+    monkeypatch.setattr(
+        "weekly_signal.pipeline_jobs.load_latest_newsletter_edition",
+        lambda db: {
+            "id": EDITION_ID,
+            "pipeline_run_id": RUN_ID,
+            "html": "<p>Stored gazette</p>",
+            "article_ids": ["aaaaaaaaaaaaaaaa"],
+        },
+    )
+
+    send_gazette_job(tmp_path)
+
+    assert (tmp_path / "data" / "letter.html").read_text(encoding="utf-8") == "<p>Stored gazette</p>"
+    assert calls["sent"] == [["reader@example.com"]]
+    assert calls["editions"] == [EDITION_ID]
+
+
 def test_a_sandbox_subscriber_send_fails_before_resend(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -19,7 +19,10 @@ export function githubDispatchConfig(): GithubDispatchConfig | null {
   return { token, repository, workflow, ref };
 }
 
-export async function dispatchWeeklyWorkflow(config: GithubDispatchConfig): Promise<void> {
+export async function dispatchWeeklyWorkflow(
+  config: GithubDispatchConfig,
+  action: "draft" | "send" = "draft",
+): Promise<void> {
   const response = await fetch(
     `https://api.github.com/repos/${config.repository}/actions/workflows/${encodeURIComponent(config.workflow)}/dispatches`,
     {
@@ -30,7 +33,7 @@ export async function dispatchWeeklyWorkflow(config: GithubDispatchConfig): Prom
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ref: config.ref }),
+      body: JSON.stringify({ ref: config.ref, inputs: { action } }),
     },
   );
   if (response.status !== 204) {

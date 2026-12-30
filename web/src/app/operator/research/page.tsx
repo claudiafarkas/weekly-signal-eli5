@@ -58,7 +58,7 @@ export default async function ResearchPage({
           kicker="Articles"
           title="No articles are stored yet."
           detail="When a pipeline run stores stories, they will appear here with any scores and explanations that were saved."
-          nextStep="Start a run from the dashboard, then return here."
+          nextStep="Generate a draft from the dashboard, then return here."
         />
       ) : (
         <>

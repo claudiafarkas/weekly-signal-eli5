@@ -28,7 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('ws_theme');if(t==='dark')document.documentElement.dataset.theme='dark';}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <div className="app-shell">
           <SiteSidebar />

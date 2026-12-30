@@ -197,6 +197,15 @@ def mark_newsletter_edition_sent(
     return rows[0]
 
 
+def load_latest_newsletter_edition(db: Supabase, *, get: object | None = None) -> dict | None:
+    rows = _select_all(
+        db,
+        "newsletter_editions?select=id,pipeline_run_id,html,article_ids,sent_at,created_at&order=created_at.desc",
+        get=get,
+    )
+    return rows[0] if rows else None
+
+
 def load_newsletter_edition(
     db: Supabase, edition_id: str, *, get: object | None = None
 ) -> dict | None:

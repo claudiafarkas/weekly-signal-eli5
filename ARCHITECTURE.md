@@ -204,7 +204,7 @@ A run can be described as a row with `started_at`, `trigger`, and `status` even 
 | `relation` | `produced` when a pipeline run produced an edition. `included` when an article was included in an edition. `derived` when a studio object was stored from an article or parent piece |
 | `created_at` | When the link was stored |
 
-A trigger on `newsletter_editions` records those links from `pipeline_run_id` and `article_ids`. A trigger on `studio_objects` records a `derived` link only when the source article, and any parent studio object, already exist. A missing article is skipped. The operator pages `/operator`, `/operator/research`, `/operator/studio`, `/operator/archive`, and `/operator/lineage` read stored rows. A failed read says so. An empty table stays empty. `/operator/graph` redirects to `/operator/lineage?view=graph`. Studio brainstorming retrieves stored articles on the server and keeps `LLM_API_KEY` off the browser.
+A trigger on `newsletter_editions` records those links from `pipeline_run_id` and `article_ids`. A trigger on `studio_objects` records a `derived` link only when the source article, and any parent studio object, already exist. A missing article is skipped. The operator pages `/operator`, `/operator/research`, `/operator/studio`, and `/operator/letters` read stored rows. A failed read says so. An empty table stays empty. `/operator/archive`, `/operator/lineage`, and `/operator/graph` redirect to Letters. Studio brainstorming retrieves stored articles on the server and keeps `LLM_API_KEY` off the browser. The dashboard can dispatch a draft write or a confirmed send. A send loads the latest stored letter when the Action runner has no local letter file.
 
 ## Checks
 

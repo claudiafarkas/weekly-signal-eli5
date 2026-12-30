@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { leaveDesk } from "@/app/operator/actions";
+import { ThemeToggle } from "@/components/ThemeToggle";
+
 const publicLinks = [
   { href: "/", label: "Letter", hint: "Sunday edition" },
   { href: "/about", label: "About", hint: "Who writes it" },
@@ -14,8 +17,7 @@ const operatorLinks = [
   { href: "/operator", label: "Dashboard", hint: "What is stored now" },
   { href: "/operator/research", label: "Research", hint: "Articles and scores" },
   { href: "/operator/studio", label: "Studio", hint: "Briefs and drafts" },
-  { href: "/operator/archive", label: "Archive", hint: "Saved editions" },
-  { href: "/operator/lineage", label: "Lineage", hint: "Table and graph" },
+  { href: "/operator/letters", label: "Letters", hint: "Saved editions and branches" },
 ];
 
 export function SiteSidebar() {
@@ -35,9 +37,12 @@ export function SiteSidebar() {
         {open ? "Close menu" : "Menu"}
       </button>
       <aside className={`site-sidebar${open ? " is-open" : ""}`}>
-        <Link href="/" className="site-mark" onClick={() => setOpen(false)}>
-          The Weekly Signal
-        </Link>
+        <div className="sidebar-brand">
+          <Link href="/" className="site-mark" onClick={() => setOpen(false)}>
+            The Weekly Signal
+          </Link>
+          <ThemeToggle />
+        </div>
         <p className="sidebar-kicker">{operatorArea ? "Operator desk" : "Public letter"}</p>
         <nav className="sidebar-nav" aria-label={operatorArea ? "Operator" : "Site"}>
           {links.map((link) => {
@@ -60,9 +65,16 @@ export function SiteSidebar() {
         </nav>
         <div className="sidebar-foot">
           {operatorArea ? (
-            <Link href="/" onClick={() => setOpen(false)}>
-              Back to the letter
-            </Link>
+            <>
+              <Link href="/" onClick={() => setOpen(false)}>
+                Back to the letter
+              </Link>
+              <form action={leaveDesk}>
+                <button className="text-button sidebar-close" type="submit">
+                  Close the desk
+                </button>
+              </form>
+            </>
           ) : (
             <Link href="/operator" onClick={() => setOpen(false)}>
               Operator desk

@@ -5,6 +5,14 @@ on:
     # Sundays 14:00 UTC: 9 AM Eastern in winter, 10 AM in summer.
     - cron: "0 14 * * 0"
   workflow_dispatch:
+    inputs:
+      action:
+        description: draft writes the letter. send mails the latest stored letter.
+        type: choice
+        options:
+          - draft
+          - send
+        default: draft
 
 permissions:
   contents: read
@@ -56,12 +64,14 @@ jobs:
           PY
 
       - name: Write the letter
+        if: github.event_name == 'schedule' || inputs.action == 'draft'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-6-luna' }}
         run: python scripts/print_recent_articles.py
 
       - name: Send the letter
+        if: github.event_name == 'schedule' || inputs.action == 'send'
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ vars.RESEND_FROM }}

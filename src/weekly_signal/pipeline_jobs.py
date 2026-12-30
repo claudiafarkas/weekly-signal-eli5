@@ -31,6 +31,7 @@ from weekly_signal.delivery.step_8_send_letter import (
 from weekly_signal.delivery.supabase_store import (
     finish_pipeline_run,
     load_hosted_seen_ids,
+    load_latest_newsletter_edition,
     load_subscribers,
     mark_newsletter_edition_sent,
     remember_hosted_seen_ids,
@@ -172,6 +173,16 @@ def send_gazette_job(root: Path) -> None:
     edition_id = str(state["edition_id"]) if state.get("edition_id") else None
     counts = dict(state.get("counts") or {})
     letter_path = root / "data" / "letter.html"
+    ids_path = root / "data" / "letter_ids.json"
+    if not letter_path.exists() and db:
+        edition = load_latest_newsletter_edition(db)
+        if edition and edition.get("html"):
+            letter_path.parent.mkdir(parents=True, exist_ok=True)
+            letter_path.write_text(str(edition["html"]), encoding="utf-8")
+            ids_path.write_text(json.dumps(edition.get("article_ids") or []), encoding="utf-8")
+            run_id = str(edition["pipeline_run_id"]) if edition.get("pipeline_run_id") else run_id
+            edition_id = str(edition["id"])
+            print(f"loaded stored edition {edition_id}")
     if not letter_path.exists():
         print("No letter to send. Run python scripts/print_recent_articles.py first.")
         return

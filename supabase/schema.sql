@@ -372,7 +372,7 @@ alter table public.studio_objects enable row level security;
 alter table public.content_items enable row level security;
 alter table public.content_relationships enable row level security;
 
-grant select, insert, update on public.studio_objects to service_role;
+grant select, insert, update, delete on public.studio_objects to service_role;
 grant select, insert, update on public.content_items to service_role;
 grant select, insert, update on public.content_relationships to service_role;
 grant execute on function public.content_source_exists(text, text) to service_role;

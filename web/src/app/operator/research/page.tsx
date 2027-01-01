@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DeskState } from "@/components/DeskState";
 import { PageIntro } from "@/components/PageIntro";
+import { ResearchStudioActions } from "@/components/ResearchStudioActions";
 import { articleStatusLabel, StatusPill } from "@/components/StatusPill";
 import { formatLocalDateTime, paragraphs } from "@/lib/editions";
 import { requireOperatorPage } from "@/lib/operator";
@@ -149,11 +150,11 @@ export default async function ResearchPage({
                       <p className="lede">This stored article has no score yet.</p>
                     )}
                     {article.description ? <p className="lede">{article.description}</p> : null}
-                    <p className="desk-copy">
-                      <Link className="quiet-link" href={`/operator/studio?article=${article.article_id}`}>
-                        Create brief
-                      </Link>
-                    </p>
+                    <ResearchStudioActions
+                      articleId={article.article_id}
+                      title={article.title}
+                      description={article.description}
+                    />
                   </article>
                 );
               })

@@ -64,7 +64,14 @@ export type EditionListRow = {
 };
 
 export type StudioKind = "brief" | "concept" | "draft";
-export type StudioPlatform = "tiktok" | "x" | "medium" | "pinterest" | "github" | "newsletter";
+export type StudioPlatform =
+  | "tiktok"
+  | "x"
+  | "medium"
+  | "pinterest"
+  | "github"
+  | "newsletter"
+  | "uncategorized";
 export type StudioStatus = "draft" | "review" | "approved";
 
 export type StudioObjectRow = {

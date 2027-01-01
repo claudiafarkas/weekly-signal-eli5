@@ -100,7 +100,7 @@ create table if not exists public.studio_objects (
   kind text not null
     check (kind in ('brief', 'concept', 'draft')),
   platform text not null
-    check (platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter')),
+    check (platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter', 'uncategorized')),
   source_article_id text not null references public.articles (article_id),
   parent_id uuid references public.studio_objects (id),
   title text not null,

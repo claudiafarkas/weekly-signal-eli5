@@ -21,6 +21,12 @@ DELETE_GRANT = (
     / "migrations"
     / "20261230_studio_delete.sql"
 )
+UNCATEGORIZED = (
+    Path(__file__).resolve().parents[1]
+    / "supabase"
+    / "migrations"
+    / "20270101_studio_uncategorized.sql"
+)
 
 
 class StudioStore:
@@ -59,7 +65,7 @@ def test_schema_stores_studio_objects_only_from_real_articles() -> None:
     assert "create table if not exists public.studio_objects" in sql
     assert "kind in ('brief', 'concept', 'draft')" in sql
     assert "status in ('draft', 'review', 'approved')" in sql
-    assert "platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter')" in sql
+    assert "platform in ('tiktok', 'x', 'medium', 'pinterest', 'github', 'newsletter', 'uncategorized')" in sql
     assert "source_article_id text not null references public.articles (article_id)" in sql
     assert "alter table public.studio_objects enable row level security;" in sql
     assert "grant select, insert, update, delete on public.studio_objects to service_role;" in sql
@@ -96,5 +102,14 @@ def test_studio_delete_migration_only_grants_delete() -> None:
     sql = DELETE_GRANT.read_text(encoding="utf-8")
 
     assert "grant delete on public.studio_objects to service_role;" in sql
+    assert "drop table public" not in sql.lower()
+    assert "delete from" not in sql.lower()
+
+
+def test_uncategorized_platform_migration_is_additive() -> None:
+    sql = UNCATEGORIZED.read_text(encoding="utf-8")
+
+    assert "studio_objects_platform_check" in sql
+    assert "uncategorized" in sql
     assert "drop table public" not in sql.lower()
     assert "delete from" not in sql.lower()

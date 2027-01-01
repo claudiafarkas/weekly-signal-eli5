@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 
 import { CopyButton } from "@/components/CopyButton";
 import { StatusPill } from "@/components/StatusPill";
-import { PLATFORM_BLURBS, platformLabel, STUDIO_PLATFORMS } from "@/lib/studio";
+import {
+  PLATFORM_BLURBS,
+  platformLabel,
+  STUDIO_KANBAN_PLATFORMS,
+  STUDIO_PLATFORMS,
+} from "@/lib/studio";
 import type { StudioItem } from "@/lib/studio";
 import type { StudioPlatform, StudioStatus } from "@/lib/supabase";
 
@@ -18,15 +23,30 @@ type BoardPrefs = {
 };
 
 const DEFAULT_PREFS: BoardPrefs = { hidden: [], collapsed: [], expanded: [] };
+const KANBAN_IDS = new Set(STUDIO_KANBAN_PLATFORMS.map((platform) => platform.id));
 
-export function StudioBoard({ items }: { items: StudioItem[] }) {
+export function StudioBoard({
+  items,
+  onNewPiece,
+}: {
+  items: StudioItem[];
+  onNewPiece: () => void;
+}) {
   const router = useRouter();
+  const [boardItems, setBoardItems] = useState(items);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<StudioItem | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState("");
   const [prefs, setPrefs] = useState<BoardPrefs>(DEFAULT_PREFS);
-  const openItem = items.find((item) => item.id === openId) ?? null;
+  const openItem = boardItems.find((item) => item.id === openId) ?? null;
+  const uncategorized = boardItems.filter((item) => item.platform === "uncategorized");
+
+  useEffect(() => {
+    setBoardItems(items);
+  }, [items]);
 
   useEffect(() => {
     setPrefs(readPrefs());
@@ -37,8 +57,8 @@ export function StudioBoard({ items }: { items: StudioItem[] }) {
     window.localStorage.setItem(BOARD_KEY, JSON.stringify(next));
   }
 
-  const visiblePlatforms = STUDIO_PLATFORMS.filter((platform) => !prefs.hidden.includes(platform.id));
-  const hiddenPlatforms = STUDIO_PLATFORMS.filter((platform) => prefs.hidden.includes(platform.id));
+  const visiblePlatforms = STUDIO_KANBAN_PLATFORMS.filter((platform) => !prefs.hidden.includes(platform.id));
+  const hiddenPlatforms = STUDIO_KANBAN_PLATFORMS.filter((platform) => prefs.hidden.includes(platform.id));
 
   function isCollapsed(platform: StudioPlatform, count: number) {
     if (prefs.expanded.includes(platform)) {
@@ -50,8 +70,87 @@ export function StudioBoard({ items }: { items: StudioItem[] }) {
     return count === 0;
   }
 
+  async function moveItem(item: StudioItem, platform: StudioPlatform) {
+    if (platform === item.platform) {
+      return;
+    }
+    setMovingId(item.id);
+    setMoveError("");
+    try {
+      const response = await fetch("/api/operator/studio", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          title: item.title,
+          body: item.body ?? "",
+          platform,
+          status: item.status,
+        }),
+      });
+      const payload = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !payload.ok) {
+        setMoveError(payload.error ?? "The draft could not be moved.");
+        return;
+      }
+      setBoardItems((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, platform } : entry)),
+      );
+      router.refresh();
+    } catch {
+      setMoveError("The studio request could not be sent.");
+    } finally {
+      setMovingId(null);
+    }
+  }
+
   return (
-    <section className="studio-board" aria-label="Studio kanban">
+    <section className="studio-board" aria-label="Studio board">
+      <section className="studio-uncategorized" aria-labelledby="studio-uncategorized-heading">
+        <p className="kicker">Holding</p>
+        <h2 id="studio-uncategorized-heading">Uncategorized</h2>
+        <p className="desk-copy">{PLATFORM_BLURBS.uncategorized}</p>
+        <p className="meta-line">
+          {uncategorized.length} {uncategorized.length === 1 ? "draft" : "drafts"}
+        </p>
+        {uncategorized.length === 0 ? (
+          <p className="empty-copy">No saved drafts are waiting to be categorized.</p>
+        ) : (
+          <ul className="studio-uncategorized-list">
+            {uncategorized.map((item) => (
+              <li key={item.id} className={openId === item.id ? "is-open" : undefined}>
+                <StudioTile
+                  item={item}
+                  moving={movingId === item.id}
+                  onOpen={setOpenId}
+                  onDelete={(next) => {
+                    setDeleteError("");
+                    setPendingDelete(next);
+                  }}
+                  onMove={moveItem}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="studio-board-toolbar">
+        <div>
+          <p className="kicker">Kanban</p>
+          <h2>Platform board</h2>
+        </div>
+        <button className="solid-button" type="button" onClick={onNewPiece}>
+          New piece
+        </button>
+      </div>
+
+      {moveError ? (
+        <p className="form-error" role="alert">
+          {moveError}
+        </p>
+      ) : null}
+
       <div className="studio-board-toolbar studio-board-tools">
         {hiddenPlatforms.length > 0 ? (
           <div className="studio-restore">
@@ -83,19 +182,21 @@ export function StudioBoard({ items }: { items: StudioItem[] }) {
             key={platform.id}
             platform={platform.id}
             label={platform.label}
-            items={items.filter((item) => item.platform === platform.id)}
+            items={boardItems.filter((item) => item.platform === platform.id)}
             collapsed={isCollapsed(
               platform.id,
-              items.filter((item) => item.platform === platform.id).length,
+              boardItems.filter((item) => item.platform === platform.id).length,
             )}
             openId={openId}
+            movingId={movingId}
             onOpen={setOpenId}
             onDelete={(item) => {
               setDeleteError("");
               setPendingDelete(item);
             }}
+            onMove={moveItem}
             onToggle={() => {
-              const count = items.filter((item) => item.platform === platform.id).length;
+              const count = boardItems.filter((item) => item.platform === platform.id).length;
               const collapsed = isCollapsed(platform.id, count);
               updatePrefs({
                 ...prefs,
@@ -202,8 +303,10 @@ function StudioColumn({
   items,
   collapsed,
   openId,
+  movingId,
   onOpen,
   onDelete,
+  onMove,
   onToggle,
   onHide,
 }: {
@@ -212,8 +315,10 @@ function StudioColumn({
   items: StudioItem[];
   collapsed: boolean;
   openId: string | null;
+  movingId: string | null;
   onOpen: (id: string) => void;
   onDelete: (item: StudioItem) => void;
+  onMove: (item: StudioItem, platform: StudioPlatform) => Promise<void>;
   onToggle: () => void;
   onHide: () => void;
 }) {
@@ -226,7 +331,7 @@ function StudioColumn({
         <div>
           <p className="kicker">{label}</p>
           <h3 id={`studio-${platform}-heading`}>
-            {items.length} {items.length === 1 ? "piece" : "pieces"}
+            {items.length} {items.length === 1 ? "draft" : "drafts"}
           </h3>
         </div>
         <div className="studio-column-actions">
@@ -241,34 +346,20 @@ function StudioColumn({
       {collapsed ? null : (
         <>
           <p className="platform-blurb">{PLATFORM_BLURBS[platform]}</p>
+          <hr className="studio-column-rule" />
           {items.length === 0 ? (
-            <p className="empty-copy">No stored pieces in this column yet.</p>
+            <p className="empty-copy">No stored drafts in this column yet.</p>
           ) : (
             <ul className="studio-kanban-list">
               {items.map((item) => (
                 <li key={item.id} className={openId === item.id ? "is-open" : undefined}>
-                  <p className="item-title">{item.title}</p>
-                  <p className="pill-row">
-                    <StatusPill label={item.kind} />
-                    <StatusPill
-                      label={item.status}
-                      tone={item.status === "approved" ? "filled" : "outline"}
-                    />
-                  </p>
-                  <p className="meta-line">{item.createdLabel}</p>
-                  <p className="meta-line">
-                    Source: {item.sourceTitle ?? "The source article is no longer stored."}
-                  </p>
-                  {item.body ? <p className="desk-copy">{item.body}</p> : null}
-                  <div className="studio-card-actions">
-                    <button className="quiet-button" type="button" onClick={() => onOpen(item.id)}>
-                      Dive deeper
-                    </button>
-                    <CopyButton text={[item.title, item.body ?? ""].filter(Boolean).join("\n\n")} />
-                    <button className="quiet-button studio-delete" type="button" onClick={() => onDelete(item)}>
-                      Delete
-                    </button>
-                  </div>
+                  <StudioTile
+                    item={item}
+                    moving={movingId === item.id}
+                    onOpen={onOpen}
+                    onDelete={onDelete}
+                    onMove={onMove}
+                  />
                 </li>
               ))}
             </ul>
@@ -276,6 +367,67 @@ function StudioColumn({
         </>
       )}
     </section>
+  );
+}
+
+function StudioTile({
+  item,
+  moving,
+  onOpen,
+  onDelete,
+  onMove,
+}: {
+  item: StudioItem;
+  moving: boolean;
+  onOpen: (id: string) => void;
+  onDelete: (item: StudioItem) => void;
+  onMove: (item: StudioItem, platform: StudioPlatform) => Promise<void>;
+}) {
+  const destinations = STUDIO_PLATFORMS.filter((platform) => platform.id !== item.platform);
+  const moveLabel = item.platform === "uncategorized" ? "Categorize" : "Move to";
+
+  return (
+    <>
+      <p className="item-title">{item.title}</p>
+      <p className="pill-row">
+        <StatusPill label={item.status} tone={item.status === "approved" ? "filled" : "outline"} />
+      </p>
+      <p className="meta-line">{item.createdLabel}</p>
+      <p className="meta-line">Source: {item.sourceTitle ?? "The source article is no longer stored."}</p>
+      {item.body ? <p className="desk-copy">{item.body}</p> : null}
+      <div className="studio-card-actions">
+        <button className="studio-tile-button" type="button" onClick={() => onOpen(item.id)}>
+          Dive deeper
+        </button>
+        <CopyButton
+          className="studio-tile-button"
+          text={[item.title, item.body ?? ""].filter(Boolean).join("\n\n")}
+        />
+        <button className="studio-tile-button studio-delete" type="button" onClick={() => onDelete(item)}>
+          Delete
+        </button>
+        <label className="studio-move">
+          <select
+            aria-label={`${moveLabel} ${item.title}`}
+            value=""
+            disabled={moving}
+            onChange={(event) => {
+              const next = event.target.value as StudioPlatform;
+              if (next) {
+                void onMove(item, next);
+              }
+            }}
+          >
+            <option value="">{moving ? "Moving…" : moveLabel}</option>
+            {destinations.map((platform) => (
+              <option key={platform.id} value={platform.id}>
+                {platform.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -350,7 +502,6 @@ function StudioDive({ item, onClose }: { item: StudioItem; onClose: () => void }
           <h2 id="studio-dive-heading">{item.title}</h2>
           <p className="pill-row">
             <StatusPill label={platformLabel(item.platform)} />
-            <StatusPill label={item.kind} />
             <StatusPill label={item.status} tone={item.status === "approved" ? "filled" : "outline"} />
           </p>
           <p className="desk-copy">
@@ -468,14 +619,13 @@ function readPrefs(): BoardPrefs {
       return DEFAULT_PREFS;
     }
     const parsed = JSON.parse(raw) as Partial<BoardPrefs>;
-    const allowed = new Set(STUDIO_PLATFORMS.map((platform) => platform.id));
     return {
-      hidden: (parsed.hidden ?? []).filter((id): id is StudioPlatform => allowed.has(id as StudioPlatform)),
+      hidden: (parsed.hidden ?? []).filter((id): id is StudioPlatform => KANBAN_IDS.has(id as StudioPlatform)),
       collapsed: (parsed.collapsed ?? []).filter((id): id is StudioPlatform =>
-        allowed.has(id as StudioPlatform),
+        KANBAN_IDS.has(id as StudioPlatform),
       ),
       expanded: (parsed.expanded ?? []).filter((id): id is StudioPlatform =>
-        allowed.has(id as StudioPlatform),
+        KANBAN_IDS.has(id as StudioPlatform),
       ),
     };
   } catch {

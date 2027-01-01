@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, className = "text-button" }: { text: string; className?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -15,7 +15,7 @@ export function CopyButton({ text }: { text: string }) {
   }
 
   return (
-    <button className="text-button" type="button" onClick={() => void copy()}>
+    <button className={className} type="button" onClick={() => void copy()}>
       {copied ? "Copied" : "Copy"}
     </button>
   );

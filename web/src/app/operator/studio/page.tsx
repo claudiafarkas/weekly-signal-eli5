@@ -28,7 +28,7 @@ export default async function StudioPage({
       <PageIntro
         kicker="Operator"
         title="Content Studio"
-        blurb="Work stored pieces on the platform board. New piece opens the store form. Platforms are categories. Nothing is auto-published."
+        blurb="Saved drafts wait in Uncategorized until you move them onto a platform column. New piece opens the store form. Nothing is auto-published."
       />
 
       {studio.state === "unavailable" ? (
@@ -43,9 +43,9 @@ export default async function StudioPage({
           {studio.state === "empty" ? (
             <DeskState
               kicker="Studio"
-              title="No briefs, concepts, or drafts are stored yet."
+              title="No drafts are stored yet."
               detail="An empty studio means those rows do not exist."
-              nextStep="Store a piece from a stored article. It will land in the matching platform column."
+              nextStep="Add a story from Research, or store a draft from a stored article."
             />
           ) : null}
 
@@ -53,20 +53,6 @@ export default async function StudioPage({
             defaultArticleId={article ?? ""}
             items={studio.state === "ready" ? studio.items : []}
             articles={studio.articles}
-            editions={studio.editions}
-            parents={
-              studio.state === "ready"
-                ? studio.items.map((item) => ({
-                    id: item.id,
-                    title: item.title,
-                    kind: item.kind,
-                    platform: item.platform,
-                    sourceArticleId: item.source_article_id,
-                    sourceTitle: item.sourceTitle,
-                    createdAt: item.createdLabel,
-                  }))
-                : []
-            }
           />
           <BrainstormChat />
         </>

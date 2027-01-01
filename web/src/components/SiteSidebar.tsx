@@ -16,7 +16,7 @@ const publicLinks = [
 const operatorLinks = [
   { href: "/operator", label: "Dashboard", hint: "What is stored now" },
   { href: "/operator/research", label: "Research", hint: "Articles and scores" },
-  { href: "/operator/studio", label: "Studio", hint: "Briefs and drafts" },
+  { href: "/operator/studio", label: "Studio", hint: "Stored drafts" },
   { href: "/operator/letters", label: "Letters", hint: "Saved editions and branches" },
 ];
 

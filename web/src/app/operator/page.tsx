@@ -34,8 +34,8 @@ export default async function OperatorPage() {
       {dashboard.state === "ready" ? (
         <>
           <section className="funnel-card desk-card" aria-labelledby="funnel-heading">
-            <p className="kicker">Funnel</p>
-            <h2 id="funnel-heading">Collected, scored, kept</h2>
+            <h2 id="funnel-heading">Funnel</h2>
+            <p className="desk-copy">Collected, scored, kept</p>
             <ol className="funnel-steps">
               <li>
                 <Link href="/operator/research">
@@ -101,23 +101,19 @@ export default async function OperatorPage() {
           </div>
 
           <section className="desk-card studio-dash" aria-labelledby="studio-dash-heading">
-            <p className="kicker">Studio</p>
-            <h2 id="studio-dash-heading">
+            <h2 id="studio-dash-heading">Studio</h2>
+            <p className="desk-copy">
               {dashboard.studioBoard
-                ? `${dashboard.studioBoard.total} stored ${dashboard.studioBoard.total === 1 ? "piece" : "pieces"}`
+                ? `${dashboard.studioBoard.total} stored ${dashboard.studioBoard.total === 1 ? "draft" : "drafts"}`
                 : "Studio counts unread"}
-            </h2>
+            </p>
             {dashboard.studioBoard ? (
               <>
-                <p className="verdict-hints">
-                  <Hint label={`${dashboard.studioBoard.kinds.brief} briefs`} hint="A brief is the first stored studio piece for a story." />
-                  <span aria-hidden="true">·</span>
-                  <Hint
-                    label={`${dashboard.studioBoard.kinds.concept} concepts`}
-                    hint="A concept grows an angle from a stored article or brief."
-                  />
-                  <span aria-hidden="true">·</span>
-                  <Hint label={`${dashboard.studioBoard.kinds.draft} drafts`} hint="A draft is a longer stored piece. Nothing here is published." />
+                <p className="studio-dash-uncategorized">
+                  <Link className="quiet-link" href="/operator/studio">
+                    Uncategorized {dashboard.studioBoard.uncategorized}{" "}
+                    {dashboard.studioBoard.uncategorized === 1 ? "draft" : "drafts"}
+                  </Link>
                 </p>
                 <ol className="studio-dash-board">
                   {dashboard.studioBoard.platforms.map((platform) => (
@@ -125,7 +121,7 @@ export default async function OperatorPage() {
                       <Link href="/operator/studio">
                         <span className="kicker">{platform.label}</span>
                         <strong>{platform.count}</strong>
-                        <span>{platform.count === 1 ? "piece" : "pieces"}</span>
+                        <span>{platform.count === 1 ? "draft" : "drafts"}</span>
                       </Link>
                     </li>
                   ))}
@@ -138,26 +134,20 @@ export default async function OperatorPage() {
 
           <div className="dash-grid">
             <section className="desk-card" aria-labelledby="latest-edition-heading">
-              <p className="kicker">Latest letter</p>
+              <h2 id="latest-edition-heading">Latest letter</h2>
               <p className="metric-value">
                 {dashboard.edition ? dashboard.edition.article_ids.length : 0}
               </p>
-              <h2 id="latest-edition-heading">
-                {dashboard.edition
-                  ? dashboard.edition.sent_at
-                    ? "Stories in the sent letter"
-                    : "Stories in the stored letter"
-                  : "No edition stored yet"}
-              </h2>
               {dashboard.edition ? (
                 <>
                   <p className="desk-copy">
                     {dashboard.edition.sent_at
                       ? `Sent ${formatLocalDateTime(dashboard.edition.sent_at)}`
                       : `Stored ${formatLocalDateTime(dashboard.edition.created_at)}`}
+                    {dashboard.edition.sent_at ? " · Stories in the sent letter" : " · Stories in the stored letter"}
                   </p>
                   {dashboard.editionStories.length > 0 ? (
-                    <ul className="article-list">
+                    <ul className="article-list article-list-tight">
                       {dashboard.editionStories.map((story) => (
                         <li key={story.article_id}>
                           <p className="item-title">{story.title}</p>
@@ -179,10 +169,7 @@ export default async function OperatorPage() {
             </section>
 
             <section className="desk-card" aria-labelledby="review-heading">
-              <p className="kicker">Needs review</p>
-              <h2 id="review-heading">
-                {dashboard.review.length > 0 ? "Stored facts to look at" : "Nothing stored needs review"}
-              </h2>
+              <h2 id="review-heading">Needs review</h2>
               {dashboard.review.length > 0 ? (
                 <ul className="review-list">
                   {dashboard.review.map((item) => (
@@ -198,9 +185,7 @@ export default async function OperatorPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="empty-copy">
-                  Review items appear only from stored runs, editions, articles, and studio rows.
-                </p>
+                <p className="empty-copy">Nothing stored needs review.</p>
               )}
             </section>
           </div>

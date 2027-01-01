@@ -59,7 +59,7 @@ export type DashboardLoad =
       };
       studioBoard: {
         total: number;
-        kinds: { brief: number; concept: number; draft: number };
+        uncategorized: number;
         platforms: { id: string; label: string; count: number }[];
       } | null;
     }
@@ -150,11 +150,7 @@ export async function loadDashboard(): Promise<DashboardLoad> {
       studioBoard: studio
         ? {
             total: studio.length,
-            kinds: {
-              brief: studio.filter((item) => item.kind === "brief").length,
-              concept: studio.filter((item) => item.kind === "concept").length,
-              draft: studio.filter((item) => item.kind === "draft").length,
-            },
+            uncategorized: studio.filter((item) => item.platform === "uncategorized").length,
             platforms: [
               { id: "tiktok", label: "TikTok", count: studio.filter((item) => item.platform === "tiktok").length },
               { id: "x", label: "X", count: studio.filter((item) => item.platform === "x").length },

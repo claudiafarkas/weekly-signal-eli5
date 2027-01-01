@@ -106,9 +106,7 @@ export function RunDesk() {
   return (
     <section className="desk-card run-bar" aria-labelledby="run-heading">
       <div className="run-bar-copy">
-        <h2 id="run-heading" className="run-heading">
-          Letter run
-        </h2>
+        <h2 id="run-heading">Letter run</h2>
         <p className="run-line">
           <span>{status ? labels[status] : "Reading status…"}</span>
           {run ? <span>{formatStamp(run.started_at)}</span> : null}

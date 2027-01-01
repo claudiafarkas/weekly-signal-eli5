@@ -22,7 +22,7 @@ export function DonutChart({
 
   return (
     <section className="desk-card donut-card" aria-label={`${title}. ${percent} ${percentLabel}`}>
-      <p className="kicker">{title}</p>
+      <h2>{title}</h2>
       <div className="donut-layout">
         <svg className="donut-svg" viewBox="0 0 120 120" role="img" aria-label={`${title}. ${percent} ${percentLabel}`}>
           <circle className="donut-track" cx="60" cy="60" r={radius} fill="none" strokeWidth="14" />

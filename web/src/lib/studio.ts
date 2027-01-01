@@ -23,13 +23,18 @@ import {
 } from "@/lib/supabase";
 
 export const STUDIO_KINDS: StudioKind[] = ["brief", "concept", "draft"];
-export const STUDIO_PLATFORMS: { id: StudioPlatform; label: string }[] = [
+export const STUDIO_KANBAN_PLATFORMS: { id: StudioPlatform; label: string }[] = [
   { id: "tiktok", label: "TikTok" },
   { id: "x", label: "X" },
   { id: "medium", label: "Medium" },
   { id: "pinterest", label: "Pinterest" },
   { id: "github", label: "GitHub" },
   { id: "newsletter", label: "Newsletter" },
+];
+
+export const STUDIO_PLATFORMS: { id: StudioPlatform; label: string }[] = [
+  ...STUDIO_KANBAN_PLATFORMS,
+  { id: "uncategorized", label: "Uncategorized" },
 ];
 
 export type StudioItem = StudioObjectRow & {
@@ -45,6 +50,7 @@ export type StudioArticleOption = {
   scored: boolean;
   editionIds: string[];
   editionLabels: string[];
+  description: string | null;
 };
 
 export type StudioEditionOption = {
@@ -99,6 +105,7 @@ export const PLATFORM_BLURBS: Record<StudioPlatform, string> = {
     "A technical note works best: what changed, why it matters to builders, and a path back to the source.",
   newsletter:
     "Letter voice works best: the big picture, a plain explanation, and what it means for the reader.",
+  uncategorized: "Saved stories wait here until you move them onto a platform column.",
 };
 
 export async function loadStudio(): Promise<StudioLoad> {
@@ -144,6 +151,7 @@ export async function loadStudio(): Promise<StudioLoad> {
           article.importance !== null || article.relevance !== null || article.learning !== null,
         editionIds: membership?.ids ?? [],
         editionLabels: membership?.labels ?? [],
+        description: article.description,
       };
     });
     const items = objects.map((object) => ({
@@ -178,7 +186,7 @@ export async function createStudioObject(input: {
     return { ok: false, error: "The studio is not connected on this server." };
   }
 
-  const kind = input.kind as StudioKind;
+  const kind = (input.kind || "draft") as StudioKind;
   const platform = input.platform as StudioPlatform;
   const status = (input.status || "draft") as StudioStatus;
   const title = input.title.trim();
@@ -187,7 +195,7 @@ export async function createStudioObject(input: {
   const parentId = input.parentId.trim();
 
   if (!KIND_SET.has(kind)) {
-    return { ok: false, error: "Choose a brief, concept, or draft." };
+    return { ok: false, error: "A studio piece is stored as a draft." };
   }
   if (!PLATFORM_SET.has(platform)) {
     return { ok: false, error: "Choose a stored platform category." };
@@ -223,6 +231,13 @@ export async function createStudioObject(input: {
     });
     return { ok: true, item };
   } catch {
+    if (platform === "uncategorized") {
+      return {
+        ok: false,
+        error:
+          "Uncategorized is not available on the studio table yet. Apply supabase/migrations/20270101_studio_uncategorized.sql, then try again.",
+      };
+    }
     return { ok: false, error: "The studio object could not be stored." };
   }
 }
@@ -269,6 +284,13 @@ export async function saveStudioObject(input: {
     });
     return { ok: true, item };
   } catch {
+    if (platform === "uncategorized") {
+      return {
+        ok: false,
+        error:
+          "Uncategorized is not available on the studio table yet. Apply supabase/migrations/20270101_studio_uncategorized.sql, then try again.",
+      };
+    }
     return { ok: false, error: "The studio object could not be stored." };
   }
 }
